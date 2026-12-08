@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../providers/pos_provider.dart';
 import '../../models/product.dart';
+import '../../services/firestore_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/barcode_scanner_modal.dart';
@@ -30,6 +32,7 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
 
   String _selectedCategory = 'Sembako & Beras';
   String _selectedUnit = 'pcs'; // pcs, kg, bungkus, liter, botol
+  bool _isUploadingPhoto = false;
 
   final List<String> _units = ['pcs', 'kg', 'bungkus', 'liter', 'botol'];
 
@@ -131,13 +134,19 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
     });
   }
 
-  void _scanBarcode() {
-    showModalBottomSheet(
+  void _scanBarcode() async {
+    final barcode = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const BarcodeScannerModal(),
+      builder: (_) => const BarcodeScannerModal(showAddToCart: false),
     );
+
+    if (barcode != null && barcode.isNotEmpty && mounted) {
+      setState(() {
+        _barcodeController.text = barcode;
+      });
+    }
   }
 
   double get _currentCost => double.tryParse(_costPriceController.text) ?? 0.0;
@@ -146,70 +155,144 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
   double get _currentMarginPercent =>
       _currentSell > 0 ? (_currentProfit / _currentSell) * 100 : 0.0;
 
-  void _saveProduct() {
+  Future<void> _pickAndUploadPhoto(ImageSource source) async {
+    try {
+      final picker = ImagePicker();
+      final XFile? pickedFile = await picker.pickImage(
+        source: source,
+        maxWidth: 900,
+        maxHeight: 900,
+        imageQuality: 82,
+      );
+
+      if (pickedFile == null) return;
+
+      setState(() => _isUploadingPhoto = true);
+
+      final bytes = await pickedFile.readAsBytes();
+      final uploadedUrl = FirestoreService().processProductImageBase64(bytes);
+
+      if (mounted) {
+        setState(() {
+          _imageUrlController.text = uploadedUrl;
+          _isUploadingPhoto = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Row(
+              children: [
+                Icon(Icons.check_circle, color: Colors.white, size: 20),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Foto produk berhasil dipilih & siap disimpan ke Firebase!',
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: Color(0xFF15803D),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isUploadingPhoto = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal memilih/mengunggah foto: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+  }
+
+  bool _isSavingProduct = false;
+
+  void _saveProduct() async {
+    if (_isSavingProduct) return;
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    final pos = Provider.of<PosProvider>(context, listen: false);
+    setState(() => _isSavingProduct = true);
 
-    final cost = double.tryParse(_costPriceController.text.trim()) ?? 0.0;
-    final sell = double.tryParse(_sellPriceController.text.trim()) ?? 0.0;
-    final stock = int.tryParse(_stockController.text.trim()) ?? 0;
-    final minAlert = int.tryParse(_minAlertController.text.trim()) ?? 5;
-    final barcode = _barcodeController.text.trim().isEmpty
-        ? '899${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}'
-        : _barcodeController.text.trim();
+    try {
+      final pos = Provider.of<PosProvider>(context, listen: false);
 
-    String imageUrl = _imageUrlController.text.trim();
-    if (imageUrl.isEmpty) {
-      imageUrl = _presetPhotos.first['url']!;
+      final cost = double.tryParse(_costPriceController.text.trim()) ?? 0.0;
+      final sell = double.tryParse(_sellPriceController.text.trim()) ?? 0.0;
+      final stock = int.tryParse(_stockController.text.trim()) ?? 0;
+      final minAlert = int.tryParse(_minAlertController.text.trim()) ?? 5;
+      final barcode = _barcodeController.text.trim().isEmpty
+          ? '899${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}'
+          : _barcodeController.text.trim();
+
+      String imageUrl = _imageUrlController.text.trim();
+
+      if (widget.productToEdit != null) {
+        final updated = widget.productToEdit!.copyWith(
+          name: _nameController.text.trim(),
+          barcode: barcode,
+          category: _selectedCategory,
+          unit: _selectedUnit,
+          costPrice: cost,
+          sellPrice: sell,
+          stock: stock,
+          minStockAlert: minAlert,
+          supplier: _supplierController.text.trim(),
+          imageUrl: imageUrl,
+        );
+        await pos.updateProduct(updated);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Produk "${updated.name}" berhasil diperbarui di Firestore!'),
+              backgroundColor: AppColors.secondary,
+            ),
+          );
+        }
+      } else {
+        final newProduct = Product(
+          id: DateTime.now().millisecondsSinceEpoch.toString().substring(7),
+          name: _nameController.text.trim(),
+          barcode: barcode,
+          category: _selectedCategory,
+          unit: _selectedUnit,
+          costPrice: cost,
+          sellPrice: sell,
+          stock: stock,
+          minStockAlert: minAlert,
+          supplier: _supplierController.text.trim(),
+          imageUrl: imageUrl,
+        );
+        await pos.addProduct(newProduct);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Produk baru "${newProduct.name}" berhasil disimpan ke Firestore!'),
+              backgroundColor: AppColors.secondary,
+            ),
+          );
+        }
+      }
+
+      if (mounted) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSavingProduct = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('GAGAL SIMPAN FIRESTORE: $e'),
+            backgroundColor: AppColors.error,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
     }
-
-    if (widget.productToEdit != null) {
-      final updated = widget.productToEdit!.copyWith(
-        name: _nameController.text.trim(),
-        barcode: barcode,
-        category: _selectedCategory,
-        unit: _selectedUnit,
-        costPrice: cost,
-        sellPrice: sell,
-        stock: stock,
-        minStockAlert: minAlert,
-        supplier: _supplierController.text.trim(),
-        imageUrl: imageUrl,
-      );
-      pos.updateProduct(updated);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Produk "${updated.name}" berhasil diperbarui!'),
-          backgroundColor: AppColors.secondary,
-        ),
-      );
-    } else {
-      final newProduct = Product(
-        id: DateTime.now().millisecondsSinceEpoch.toString().substring(7),
-        name: _nameController.text.trim(),
-        barcode: barcode,
-        category: _selectedCategory,
-        unit: _selectedUnit,
-        costPrice: cost,
-        sellPrice: sell,
-        stock: stock,
-        minStockAlert: minAlert,
-        supplier: _supplierController.text.trim(),
-        imageUrl: imageUrl,
-      );
-      pos.addProduct(newProduct);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Produk baru "${newProduct.name}" berhasil ditambahkan!'),
-          backgroundColor: AppColors.secondary,
-        ),
-      );
-    }
-
-    Navigator.pop(context);
   }
 
   @override
@@ -218,6 +301,7 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         title: Text(
           isEdit ? 'Edit Rincian Produk' : 'Tambah Produk Baru',
@@ -226,6 +310,8 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
             fontWeight: FontWeight.bold,
             color: AppColors.onSurface,
           ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppColors.onSurface),
@@ -326,7 +412,101 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
+
+                    // Tombol Upload Manual: Galeri & Kamera
+                    Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: _isUploadingPhoto
+                                ? null
+                                : () => _pickAndUploadPhoto(ImageSource.gallery),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: const Color(0xFFBFDBFE), width: 1.2),
+                              ),
+                              child: Column(
+                                children: [
+                                  const Icon(Icons.photo_library_rounded,
+                                      color: Color(0xFF2563EB), size: 24),
+                                  const SizedBox(height: 5),
+                                  const Text(
+                                    'Galeri / File',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF1E40AF),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Pilih dari galeri foto',
+                                    style: TextStyle(fontSize: 10, color: Colors.blue.shade800),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: InkWell(
+                            onTap: _isUploadingPhoto
+                                ? null
+                                : () => _pickAndUploadPhoto(ImageSource.camera),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0FDF4),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: const Color(0xFFBBF7D0), width: 1.2),
+                              ),
+                              child: Column(
+                                children: [
+                                  const Icon(Icons.camera_alt_rounded,
+                                      color: Color(0xFF16A34A), size: 24),
+                                  const SizedBox(height: 5),
+                                  const Text(
+                                    'Foto Kamera',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF166534),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Potret barang langsung',
+                                    style: TextStyle(fontSize: 10, color: Colors.green.shade800),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_isUploadingPhoto) ...[
+                      const SizedBox(height: 12),
+                      const LinearProgressIndicator(
+                        backgroundColor: Color(0xFFE2E8F0),
+                        valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                      ),
+                      const SizedBox(height: 4),
+                      const Center(
+                        child: Text(
+                          'Sedang mengunggah foto...',
+                          style: TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
 
                     // Manual URL Input
                     TextFormField(

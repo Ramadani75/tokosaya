@@ -27,18 +27,30 @@ class _KasirScreenState extends State<KasirScreen> {
     super.dispose();
   }
 
-  void _openBarcodeScanner(BuildContext context) {
-    showModalBottomSheet(
+  void _openBarcodeScanner(BuildContext context) async {
+    final pos = Provider.of<PosProvider>(context, listen: false);
+    final barcode = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const BarcodeScannerModal(),
+      builder: (_) => BarcodeScannerModal(
+        showAddToCart: true,
+        initialQuery: _searchController.text,
+      ),
     );
+
+    if (barcode != null && barcode.isNotEmpty && mounted) {
+      _searchController.text = barcode;
+      pos.setSearchQuery(barcode);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final pos = Provider.of<PosProvider>(context);
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isSmallScreen = screenWidth < 360;
+    final isTablet = screenWidth >= 600;
 
     return Stack(
       children: [
@@ -88,6 +100,8 @@ class _KasirScreenState extends State<KasirScreen> {
                               const SizedBox(height: 8),
                               const Text(
                                 'Omset Hari Ini',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
@@ -95,18 +109,24 @@ class _KasirScreenState extends State<KasirScreen> {
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              Text(
-                                CurrencyFormatter.format(pos.todayOmset),
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.onSurface,
-                                  letterSpacing: -0.3,
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  CurrencyFormatter.format(pos.todayOmset),
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.onSurface,
+                                    letterSpacing: -0.3,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 '${pos.todayTransactionCount} Transaksi Selesai',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w600,
@@ -156,6 +176,8 @@ class _KasirScreenState extends State<KasirScreen> {
                               const SizedBox(height: 8),
                               const Text(
                                 'Perlu Restok',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
@@ -165,6 +187,8 @@ class _KasirScreenState extends State<KasirScreen> {
                               const SizedBox(height: 2),
                               Text(
                                 '${pos.criticalStockProducts.length} Item',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.bold,
@@ -175,6 +199,8 @@ class _KasirScreenState extends State<KasirScreen> {
                               const SizedBox(height: 2),
                               const Text(
                                 'Ketuk Cek »',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
@@ -218,6 +244,24 @@ class _KasirScreenState extends State<KasirScreen> {
                         child: TextField(
                           controller: _searchController,
                           onChanged: pos.setSearchQuery,
+                          onSubmitted: (query) {
+                            if (query.trim().isNotEmpty) {
+                              final matches = pos.filteredProducts;
+                              if (matches.length == 1) {
+                                final matchedProduct = matches.first;
+                                pos.addToCart(matchedProduct);
+                                _searchController.clear();
+                                pos.setSearchQuery('');
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('${matchedProduct.name} dimasukkan ke keranjang!'),
+                                    duration: const Duration(seconds: 2),
+                                    backgroundColor: AppColors.secondary,
+                                  ),
+                                );
+                              }
+                            }
+                          },
                           style: const TextStyle(fontSize: 13, color: AppColors.onSurface),
                           decoration: const InputDecoration(
                             hintText: 'Cari produk, kategori, barcode...',
@@ -373,11 +417,11 @@ class _KasirScreenState extends State<KasirScreen> {
                       ),
                     )
                   : SliverGrid(
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: isTablet ? (screenWidth > 900 ? 4 : 3) : 2,
                         mainAxisSpacing: 12,
                         crossAxisSpacing: 12,
-                        childAspectRatio: 0.68,
+                        childAspectRatio: isTablet ? 0.72 : (isSmallScreen ? 0.63 : 0.68),
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
@@ -515,6 +559,8 @@ class _KasirScreenState extends State<KasirScreen> {
   }
 
   Widget _buildProductCard(BuildContext context, PosProvider pos, Product product) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isSmallScreen = screenWidth < 360;
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLowest,
@@ -621,14 +667,21 @@ class _KasirScreenState extends State<KasirScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                CurrencyFormatter.format(product.sellPrice),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    CurrencyFormatter.format(product.sellPrice),
+                    style: TextStyle(
+                      fontSize: isSmallScreen ? 13 : 14,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.black,
+                    ),
+                  ),
                 ),
               ),
+              const SizedBox(width: 4),
               InkWell(
                 onTap: product.stock > 0
                     ? () {

@@ -1,21 +1,38 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../models/product.dart';
 import '../../providers/pos_provider.dart';
+import '../../services/firestore_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/barcode_scanner_modal.dart';
 import '../../widgets/product_image.dart';
+import 'stok_screen.dart';
 
 class AddEditProductDialog extends StatefulWidget {
   final Product? productToEdit;
+  final String? initialBarcode;
 
-  const AddEditProductDialog({super.key, this.productToEdit});
+  const AddEditProductDialog({
+    super.key,
+    this.productToEdit,
+    this.initialBarcode,
+  });
 
-  static Future<void> show(BuildContext context, {Product? productToEdit}) {
-    return showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) => AddEditProductDialog(productToEdit: productToEdit),
+  static Future<void> show(
+    BuildContext context, {
+    Product? productToEdit,
+    String? initialBarcode,
+  }) {
+    return Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddEditProductDialog(
+          productToEdit: productToEdit,
+          initialBarcode: initialBarcode,
+        ),
+      ),
     );
   }
 
@@ -32,15 +49,27 @@ class _AddEditProductDialogState extends State<AddEditProductDialog> {
   late TextEditingController _minAlertCtrl;
   late TextEditingController _unitCtrl;
   late TextEditingController _imageUrlCtrl;
+  late TextEditingController _descCtrl;
 
-  String _selectedCategory = 'Sembako & Beras';
+  String? _selectedCategory;
+  bool _isUploadingPhoto = false;
+  bool _isSaving = false;
+  bool _showAdvanced = false;
 
   final List<String> _categoryOptions = [
+    'Sembako',
+    'Minuman',
+    'Makanan Instan',
+    'Rokok',
+    'Snack',
+    'Perawatan Diri',
+    'Perawatan Rumah',
+    'Lampu Batre',
+    'Bumbu & Dapur',
+    'Kebutuhan Umum',
     'Sembako & Beras',
     'Minuman Dingin',
     'Rokok & Snack',
-    'Bumbu & Dapur',
-    'Kebutuhan Umum',
   ];
 
   final List<String> _unitOptions = [
@@ -54,65 +83,44 @@ class _AddEditProductDialogState extends State<AddEditProductDialog> {
     'pouch',
   ];
 
-  // Presets image catalog
   final List<Map<String, String>> _presetPhotos = [
-    {
-      'title': 'Bimoli 2L',
-      'url': 'assets/images/minyak_bimoli.jpg',
-    },
-    {
-      'title': 'Teh Pucuk',
-      'url': 'assets/images/teh_pucuk.webp',
-    },
-    {
-      'title': 'Le Minerale',
-      'url': 'assets/images/le_minerale.jpg',
-    },
-    {
-      'title': 'Beras 5kg',
-      'url':
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuBRuZErQZsElhZ5HtVYLV_X3So2wxG_xhwG_Qa5zmIw7Ed0QXxEkZ4edxASXVWQ-d3bfO1wkY9ZfJS4KJYf5CXUqupvEKCTMbGI378wYusr9pd3fuXPyg6x0-pWzfagiR-EKI9JDNl8528NFzXXQO2X2QQucGIkM2G9UQfY6aBNb7KsQniLeYQgxhjVMvontRcE9F4djP6hyQjjhWDV8LEEiUE6yfhuGns3jNuG8c8',
-    },
-    {
-      'title': 'Beras 1kg',
-      'url':
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuCisGrUH6sWBodj1AXT4XF-3E_MLTdfADhPgglwgipPxPumvqSIlHTGJjRz8cFYkMC47mL3VtCgn4C5vRP0bDr94sBT0vUPdlCyp8gKphbFQu3QvGwT_AtbWttdzAGWa7FHRvcivU0LZhEQ2MvRV8GMLTzEZuvw-pdWhUIeMQ6tURuNpRZo_jnuHg4_K-sJluR6F1ZjX1xaWy4gIuXY4yhXwonbv6sfp4EAGmxOFCQ',
-    },
-    {
-      'title': 'Chitato',
-      'url':
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuCDo04YPSIdFJrVxc-I2Fkk9nLhTVRRa4vYuw8r8HyLhZEY9LHAV3NNRS7jnYnNOt2trCfyIJh2OF5Sf2ga7UC8wQGq1o7Yvs3k10wiM7-sJd1za4KxfjhRjOlGzmOVrwhSpH9rQuqyW9GBfo5Ucy9OddJdj_UvwhF5R0Hhj0x5SEzx8mY8O1mj2TuEh75Pe070MP_6HNnKMSXhKw0tqMHXl-mJEKu6uIvDzXEJ1VA',
-    },
-    {
-      'title': 'Djarum Super',
-      'url':
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuA9uTrasiKZLgJJL8tZE61U5c87krPLPAZnP_Q2ut9jLrJaLO8j4LWVQxBmYTfy0pidiWBD6_mdefm7NYYwHAHO4tofgxv-EANi32oDLkQUv01wPWF_UH61szEJdaGhoEbCHju8flDg4Tjuoy9xmktTN6mFF8YOoTA1vIe3O1xjRuZYKEgFlcNKB8afLFcITscdQs4M7j7EMfqzC19He6HR5IYRh6swf_yxuxXjKaY',
-    },
-    {
-      'title': 'Kopi Renceng',
-      'url':
-          'https://lh3.googleusercontent.com/aida-public/AB6AXuCHN4aT5DLEiqzP1qkJjxER2olYxxp1eF-VtMjoThvJBUpfZcKkVEnvmwsgv4FJJq4fE6CaRoF9UuB03Y74KpdXLCL22IqDDmW6Oy7pZj_FnU5gRMCmqiDcplpAkveihBtWNARIYyQTkkit8X2YpdGJIemyil_36zFkGT14_e6wliIv0c6fvyBAU_lD71_3_RbJ60VUCLVQKW81pddLpB8Q7ZJuibp6IyBmD7t6YHQ',
-    },
+    {'title': 'Indomie', 'url': 'assets/images/indomie_goreng.jpg'},
+    {'title': 'Bimoli 2L', 'url': 'assets/images/minyak_bimoli.jpg'},
+    {'title': 'Teh Pucuk', 'url': 'assets/images/teh_pucuk.webp'},
+    {'title': 'Le Minerale', 'url': 'assets/images/le_minerale.jpg'},
   ];
 
   @override
   void initState() {
     super.initState();
     final p = widget.productToEdit;
-    _barcodeCtrl = TextEditingController(text: p?.barcode ?? '');
+    _barcodeCtrl = TextEditingController(
+      text: p?.barcode ?? widget.initialBarcode ?? '',
+    );
     _nameCtrl = TextEditingController(text: p?.name ?? '');
-    _costPriceCtrl =
-        TextEditingController(text: p != null ? p.costPrice.toInt().toString() : '');
-    _sellPriceCtrl =
-        TextEditingController(text: p != null ? p.sellPrice.toInt().toString() : '');
-    _stockCtrl = TextEditingController(text: p != null ? p.stock.toString() : '10');
-    _minAlertCtrl =
-        TextEditingController(text: p != null ? p.minStockAlert.toString() : '5');
+    _costPriceCtrl = TextEditingController(
+      text: p != null ? p.costPrice.toInt().toString() : '',
+    );
+    _sellPriceCtrl = TextEditingController(
+      text: p != null ? p.sellPrice.toInt().toString() : '',
+    );
+    _stockCtrl = TextEditingController(
+      text: p != null ? p.stock.toString() : '',
+    );
+    _minAlertCtrl = TextEditingController(
+      text: p != null ? p.minStockAlert.toString() : '5',
+    );
     _unitCtrl = TextEditingController(text: p?.unit ?? 'pcs');
     _imageUrlCtrl = TextEditingController(text: p?.imageUrl ?? '');
+    _descCtrl = TextEditingController(
+      text: (p != null && p.supplier != 'Distributor Utama') ? p.supplier : '',
+    );
 
-    if (p != null) {
-      _selectedCategory = p.category;
+    if (p != null && p.category.trim().isNotEmpty) {
+      if (!_categoryOptions.contains(p.category.trim())) {
+        _categoryOptions.insert(0, p.category.trim());
+      }
+      _selectedCategory = p.category.trim();
     }
   }
 
@@ -126,23 +134,79 @@ class _AddEditProductDialogState extends State<AddEditProductDialog> {
     _minAlertCtrl.dispose();
     _unitCtrl.dispose();
     _imageUrlCtrl.dispose();
+    _descCtrl.dispose();
     super.dispose();
   }
 
-  void _generateRandomBarcode() {
-    final rand = DateTime.now().millisecondsSinceEpoch.toString().substring(3);
-    setState(() {
-      _barcodeCtrl.text = '899$rand';
-    });
-  }
-
-  void _openScanner() {
-    showModalBottomSheet(
+  void _openScanner() async {
+    final barcode = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const BarcodeScannerModal(),
+      builder: (_) => const BarcodeScannerModal(showAddToCart: false),
     );
+
+    if (barcode != null && barcode.isNotEmpty && mounted) {
+      setState(() {
+        _barcodeCtrl.text = barcode;
+      });
+    }
+  }
+
+  Future<void> _pickAndUploadPhoto(
+    ImageSource source, [
+    StateSetter? setModalState,
+  ]) async {
+    try {
+      final picker = ImagePicker();
+      final XFile? pickedFile = await picker.pickImage(
+        source: source,
+        maxWidth: 900,
+        maxHeight: 900,
+        imageQuality: 82,
+      );
+
+      if (pickedFile == null) return;
+
+      if (setModalState != null) {
+        setModalState(() => _isUploadingPhoto = true);
+      }
+      setState(() => _isUploadingPhoto = true);
+
+      final bytes = await pickedFile.readAsBytes();
+      final uploadedUrl = FirestoreService().processProductImageBase64(bytes);
+
+      if (mounted) {
+        setState(() {
+          _imageUrlCtrl.text = uploadedUrl;
+          _isUploadingPhoto = false;
+        });
+        if (setModalState != null) {
+          setModalState(() => _isUploadingPhoto = false);
+        }
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Foto barang berhasil dipilih & siap disimpan!'),
+            backgroundColor: Color(0xFF15803D),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isUploadingPhoto = false);
+        if (setModalState != null) {
+          setModalState(() => _isUploadingPhoto = false);
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal mengambil/mengunggah foto: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
   }
 
   void _openPhotoPicker() {
@@ -182,9 +246,12 @@ class _AddEditProductDialogState extends State<AddEditProductDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Pilih / Masukkan Foto Produk',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  Text(
+                    'Upload / Pilih Foto Produk',
+                    style: GoogleFonts.poppins(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close),
@@ -193,12 +260,139 @@ class _AddEditProductDialogState extends State<AddEditProductDialog> {
                 ],
               ),
               const SizedBox(height: 12),
-
-              // Manual URL Input
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: _isUploadingPhoto
+                          ? null
+                          : () => _pickAndUploadPhoto(
+                                ImageSource.gallery,
+                                setPickerState,
+                              ),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                          horizontal: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: const Color(0xFFBFDBFE),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFDBEAFE),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.photo_library_rounded,
+                                color: Color(0xFF2563EB),
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Galeri / File',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF1E40AF),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Pilih foto dari HP',
+                              style: GoogleFonts.poppins(
+                                fontSize: 10.5,
+                                color: Colors.blue.shade800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: InkWell(
+                      onTap: _isUploadingPhoto
+                          ? null
+                          : () => _pickAndUploadPhoto(
+                                ImageSource.camera,
+                                setPickerState,
+                              ),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                          horizontal: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0FDF4),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: const Color(0xFFBBF7D0),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFDCFCE7),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.camera_alt_rounded,
+                                color: Color(0xFF16A34A),
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Foto Kamera',
+                              style: GoogleFonts.poppins(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF166534),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Potret langsung',
+                              style: GoogleFonts.poppins(
+                                fontSize: 10.5,
+                                color: Colors.green.shade800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_isUploadingPhoto) ...[
+                const SizedBox(height: 14),
+                const LinearProgressIndicator(
+                  backgroundColor: Color(0xFFE2E8F0),
+                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.maduraRed),
+                ),
+              ],
+              const SizedBox(height: 14),
               TextField(
                 controller: manualUrlCtrl,
                 decoration: InputDecoration(
-                  labelText: 'URL Foto Manual',
+                  labelText: 'Atau masukkan URL foto manual',
                   hintText: 'https://...',
                   prefixIcon: const Icon(Icons.link),
                   suffixIcon: IconButton(
@@ -210,25 +404,24 @@ class _AddEditProductDialogState extends State<AddEditProductDialog> {
                       Navigator.pop(ctx);
                     },
                   ),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
-
-              const Text(
-                'Atau Pilih Foto Cepat Warung Madura:',
-                style: TextStyle(
+              const SizedBox(height: 12),
+              Text(
+                'Foto Cepat Produk Warung:',
+                style: GoogleFonts.poppins(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: AppColors.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: 10),
-
-              // Preset Photos Grid
+              const SizedBox(height: 8),
               Wrap(
-                spacing: 10,
-                runSpacing: 10,
+                spacing: 8,
+                runSpacing: 8,
                 children: _presetPhotos.map((item) {
                   return GestureDetector(
                     onTap: () {
@@ -238,34 +431,34 @@ class _AddEditProductDialogState extends State<AddEditProductDialog> {
                       Navigator.pop(ctx);
                     },
                     child: Container(
-                      width: 90,
+                      width: 78,
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.borderLight),
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
                       child: Column(
                         children: [
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(6),
                             child: ProductImage(
                               imageUrl: item['url']!,
-                              width: 78,
-                              height: 60,
-                              fit: BoxFit.cover,
-                              iconSize: 24,
+                              width: 56,
+                              height: 46,
+                              fit: BoxFit.contain,
+                              iconSize: 22,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 3),
                           Text(
                             item['title']!,
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
@@ -273,7 +466,6 @@ class _AddEditProductDialogState extends State<AddEditProductDialog> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 10),
             ],
           ),
         ),
@@ -281,14 +473,67 @@ class _AddEditProductDialogState extends State<AddEditProductDialog> {
     );
   }
 
-  bool get _isFormValid =>
-      _nameCtrl.text.trim().isNotEmpty && _sellPriceCtrl.text.trim().isNotEmpty;
+  void _confirmDelete(BuildContext context) {
+    final p = widget.productToEdit;
+    if (p == null) return;
 
-  void _onSave() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('Hapus Produk?'),
+        content: Text('Apakah Anda yakin ingin menghapus "${p.name}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await Provider.of<PosProvider>(
+                  context,
+                  listen: false,
+                ).deleteProduct(p.id);
+                if (context.mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Produk "${p.name}" berhasil dihapus!'),
+                      backgroundColor: const Color(0xFF15803D),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Gagal menghapus produk: $e'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _onSave() async {
+    if (_isSaving) return;
+
     if (_nameCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Nama barang/produk wajib diisi!'),
+          content: Text('Nama produk wajib diisi!'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -305,503 +550,737 @@ class _AddEditProductDialogState extends State<AddEditProductDialog> {
       return;
     }
 
-    final pos = Provider.of<PosProvider>(context, listen: false);
+    setState(() => _isSaving = true);
 
-    final cost = double.tryParse(_costPriceCtrl.text.trim()) ?? 0.0;
-    final sell = double.tryParse(_sellPriceCtrl.text.trim()) ?? 0.0;
-    final stock = int.tryParse(_stockCtrl.text.trim()) ?? 10;
-    final minAlert = int.tryParse(_minAlertCtrl.text.trim()) ?? 5;
-    final barcode = _barcodeCtrl.text.trim().isEmpty
-        ? '899${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}'
-        : _barcodeCtrl.text.trim();
-    final unit = _unitCtrl.text.trim().isEmpty ? 'pcs' : _unitCtrl.text.trim();
+    try {
+      final pos = Provider.of<PosProvider>(context, listen: false);
+      final cleanSell = _sellPriceCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
+      final sell = double.tryParse(cleanSell) ?? 0.0;
+      final cleanCost = _costPriceCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
+      final parsedCost = double.tryParse(cleanCost);
+      final cost = parsedCost ?? (sell * 0.85).roundToDouble();
+      final stock = int.tryParse(_stockCtrl.text.trim()) ?? 10;
+      final minAlert = int.tryParse(_minAlertCtrl.text.trim()) ?? 5;
+      final barcode = _barcodeCtrl.text.trim().isEmpty
+          ? '899${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}'
+          : _barcodeCtrl.text.trim();
+      final unit = _unitCtrl.text.trim().isEmpty ? 'pcs' : _unitCtrl.text.trim();
+      final category = _selectedCategory ?? 'Sembako';
+      final imageUrl = _imageUrlCtrl.text.trim();
+      final supplierNote = _descCtrl.text.trim().isEmpty
+          ? (widget.productToEdit?.supplier ?? 'Distributor Utama')
+          : _descCtrl.text.trim();
 
-    String imageUrl = _imageUrlCtrl.text.trim();
-    if (imageUrl.isEmpty) {
-      imageUrl = _presetPhotos.first['url']!;
+      if (widget.productToEdit != null) {
+        final updated = widget.productToEdit!.copyWith(
+          name: _nameCtrl.text.trim(),
+          barcode: barcode,
+          category: category,
+          unit: unit,
+          costPrice: cost,
+          sellPrice: sell,
+          stock: stock,
+          minStockAlert: minAlert,
+          imageUrl: imageUrl,
+          supplier: supplierNote,
+        );
+        await pos.updateProduct(updated);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Produk "${updated.name}" berhasil diperbarui!'),
+              backgroundColor: const Color(0xFF15803D),
+            ),
+          );
+        }
+      } else {
+        final newProd = Product(
+          id: DateTime.now().millisecondsSinceEpoch.toString().substring(7),
+          name: _nameCtrl.text.trim(),
+          barcode: barcode,
+          category: category,
+          unit: unit,
+          costPrice: cost,
+          sellPrice: sell,
+          stock: stock,
+          minStockAlert: minAlert,
+          imageUrl: imageUrl,
+          supplier: supplierNote,
+        );
+        await pos.addProduct(newProd);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Produk "${newProd.name}" berhasil disimpan!'),
+              backgroundColor: const Color(0xFF15803D),
+            ),
+          );
+        }
+      }
+
+      if (mounted) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyimpan produk: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
     }
+  }
 
-    if (widget.productToEdit != null) {
-      final updated = widget.productToEdit!.copyWith(
-        name: _nameCtrl.text.trim(),
-        barcode: barcode,
-        category: _selectedCategory,
-        unit: unit,
-        costPrice: cost,
-        sellPrice: sell,
-        stock: stock,
-        minStockAlert: minAlert,
-        imageUrl: imageUrl,
-      );
-      pos.updateProduct(updated);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Produk "${updated.name}" berhasil diubah!'),
-          backgroundColor: AppColors.secondary,
+  Widget _buildRequiredLabel(String title, {bool required = true}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: RichText(
+        text: TextSpan(
+          text: title,
+          style: GoogleFonts.poppins(
+            fontSize: 12.2,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF0F172A),
+          ),
+          children: required
+              ? [
+                  TextSpan(
+                    text: ' *',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12.2,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFFD01119),
+                    ),
+                  ),
+                ]
+              : const [],
         ),
-      );
-    } else {
-      final newProd = Product(
-        id: DateTime.now().millisecondsSinceEpoch.toString().substring(7),
-        name: _nameCtrl.text.trim(),
-        barcode: barcode,
-        category: _selectedCategory,
-        unit: unit,
-        costPrice: cost,
-        sellPrice: sell,
-        stock: stock,
-        minStockAlert: minAlert,
-        imageUrl: imageUrl,
-      );
-      pos.addProduct(newProd);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Produk "${newProd.name}" berhasil ditambahkan!'),
-          backgroundColor: AppColors.secondary,
-        ),
-      );
-    }
+      ),
+    );
+  }
 
-    Navigator.pop(context);
+  InputDecoration _fieldDecoration({
+    required String hint,
+    Widget? prefixIcon,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: GoogleFonts.poppins(
+        fontSize: 12.5,
+        color: const Color(0xFF94A3B8),
+      ),
+      filled: true,
+      fillColor: Colors.white,
+      prefixIcon: prefixIcon,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.maduraRed, width: 1.5),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: Center(
-        child: Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(maxWidth: 420, maxHeight: 720),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(28),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.18),
-                blurRadius: 30,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header Title
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 22, 22, 14),
-                child: Text(
-                  widget.productToEdit != null ? 'Edit Produk' : 'Tambah Produk Baru',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onSurface,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-              ),
+    final isEdit = widget.productToEdit != null;
+    final topPad = MediaQuery.of(context).padding.top;
 
-              // Scrollable Form Content
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  physics: const BouncingScrollPhysics(),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // ==========================================
-                      // 1. FOTO PRODUK KASIR BOX
-                      // ==========================================
-                      Container(
-                        padding: const EdgeInsets.all(12),
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Stack(
+        children: [
+          // 1. TOP CURVED TOKO MADURA HEADER
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: TokoMaduraBannerHeader(
+              title: isEdit ? 'Edit Produk' : 'Tambah Produk',
+              subtitle: isEdit
+                  ? 'Perbarui detail dan stok produk Anda'
+                  : 'Masukkan detail produk dengan mudah',
+              icon: isEdit ? Icons.edit_rounded : Icons.add_rounded,
+              circleIcon: true,
+              trailingAction: isEdit
+                  ? GestureDetector(
+                      onTap: () => _confirmDelete(context),
+                      child: Container(
+                        width: 34,
+                        height: 34,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          color: Colors.white.withValues(alpha: 0.92),
+                          shape: BoxShape.circle,
                         ),
-                        child: Row(
-                          children: [
-                            // Left Thumbnail
-                            GestureDetector(
-                              onTap: _openPhotoPicker,
-                              child: Container(
-                                width: 72,
-                                height: 72,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFFF7ED),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: const Color(0xFFFFEDD5)),
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: _imageUrlCtrl.text.isNotEmpty
-                                    ? ProductImage(
-                                        imageUrl: _imageUrlCtrl.text,
-                                        fit: BoxFit.cover,
-                                        iconSize: 28,
-                                      )
-                                    : _buildEmptyPhotoThumb(),
+                        child: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: Color(0xFFD01119),
+                          size: 19,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+
+          // 2. WHITE ROUNDED SHEET FORM + BOTTOM ACTION BAR
+          Positioned.fill(
+            top: topPad + 128,
+            child: Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Yellow Scan Barcode Produk Card
+                          InkWell(
+                            onTap: _openScanner,
+                            borderRadius: BorderRadius.circular(16),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF8DF),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: const Color(0xFFFDE68A)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.qr_code_scanner_rounded,
+                                    color: Color(0xFFD01119),
+                                    size: 32,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Scan Barcode Produk',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: const Color(0xFF0F172A),
+                                          ),
+                                        ),
+                                        Text(
+                                          _barcodeCtrl.text.trim().isEmpty
+                                              ? 'Arahkan kamera ke barcode barang'
+                                              : 'Barcode: ${_barcodeCtrl.text.trim()}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 11,
+                                            color: const Color(0xFF475569),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: Color(0xFFD01119),
+                                    size: 22,
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(width: 14),
-                            // Right Info & Pilih Foto Button
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Foto Produk Kasir',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.onSurface,
-                                    ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // "--- atau ---" Divider
+                          Row(
+                            children: [
+                              const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                child: Text(
+                                  'atau',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 12,
+                                    color: const Color(0xFF64748B),
                                   ),
-                                  const SizedBox(height: 2),
-                                  const Text(
-                                    'Akan tampil di kasir agar transaksi tidak salah & keren',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      color: AppColors.textMuted,
-                                      height: 1.25,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  GestureDetector(
-                                    onTap: _openPhotoPicker,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF1F5F9),
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                                ),
+                              ),
+                              const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Row: Photo Picker Box (left) + Nama Produk & Kategori (right)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 18),
+                                child: GestureDetector(
+                                  onTap: _openPhotoPicker,
+                                  child: Container(
+                                    width: 88,
+                                    height: 108,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF1F5F9),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: const Color(0xFFE2E8F0),
                                       ),
-                                      child: const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Icons.photo_library_outlined,
-                                              size: 14, color: AppColors.onSurface),
-                                          SizedBox(width: 5),
-                                          Text(
-                                            'Pilih Foto',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                              color: AppColors.onSurface,
-                                            ),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: _imageUrlCtrl.text.trim().isNotEmpty
+                                        ? Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              ProductImage(
+                                                imageUrl: _imageUrlCtrl.text.trim(),
+                                                fit: BoxFit.contain,
+                                                iconSize: 30,
+                                              ),
+                                              Positioned(
+                                                right: 4,
+                                                bottom: 4,
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(4),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.black
+                                                        .withValues(alpha: 0.55),
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  child: const Icon(
+                                                    Icons.camera_alt_rounded,
+                                                    color: Colors.white,
+                                                    size: 13,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        : Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              const Icon(
+                                                Icons.camera_alt_rounded,
+                                                color: Color(0xFF64748B),
+                                                size: 28,
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Text(
+                                                'Tambah\nFoto',
+                                                textAlign: TextAlign.center,
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: const Color(0xFF475569),
+                                                  height: 1.15,
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                        ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildRequiredLabel('Nama Produk'),
+                                    TextField(
+                                      controller: _nameCtrl,
+                                      onChanged: (_) => setState(() {}),
+                                      style: GoogleFonts.poppins(fontSize: 13),
+                                      decoration: _fieldDecoration(
+                                        hint: 'Masukkan nama produk...',
                                       ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _buildRequiredLabel('Kategori'),
+                                    DropdownButtonFormField<String>(
+                                      value: _selectedCategory,
+                                      isExpanded: true,
+                                      hint: Text(
+                                        'Pilih kategori produk',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 12.2,
+                                          color: const Color(0xFF475569),
+                                        ),
+                                      ),
+                                      icon: const Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        color: Color(0xFF334155),
+                                      ),
+                                      decoration: _fieldDecoration(
+                                        hint: 'Pilih kategori produk',
+                                        prefixIcon: const Icon(
+                                          Icons.grid_view_rounded,
+                                          size: 18,
+                                          color: Color(0xFF64748B),
+                                        ),
+                                      ),
+                                      items: _categoryOptions
+                                          .map(
+                                            (cat) => DropdownMenuItem<String>(
+                                              value: cat,
+                                              child: Text(
+                                                cat,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 12.5,
+                                                ),
+                                              ),
+                                            ),
+                                          )
+                                          .toList(),
+                                      onChanged: (val) =>
+                                          setState(() => _selectedCategory = val),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Harga Jual *
+                          _buildRequiredLabel('Harga Jual'),
+                          TextField(
+                            controller: _sellPriceCtrl,
+                            keyboardType: TextInputType.number,
+                            onChanged: (_) => setState(() {}),
+                            style: GoogleFonts.poppins(fontSize: 13),
+                            decoration: _fieldDecoration(
+                              hint: 'Masukkan harga jual...',
+                              prefixIcon: Container(
+                                width: 44,
+                                alignment: Alignment.center,
+                                margin: const EdgeInsets.only(right: 6),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.horizontal(
+                                    left: Radius.circular(13),
+                                  ),
+                                  border: Border(
+                                    right: BorderSide(color: Color(0xFFE2E8F0)),
+                                  ),
+                                ),
+                                child: Text(
+                                  'Rp',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xFFD01119),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Stok Barang *
+                          _buildRequiredLabel('Stok Barang'),
+                          TextField(
+                            controller: _stockCtrl,
+                            keyboardType: TextInputType.number,
+                            onChanged: (_) => setState(() {}),
+                            style: GoogleFonts.poppins(fontSize: 13),
+                            decoration: _fieldDecoration(
+                              hint: 'Masukkan jumlah stok...',
+                              prefixIcon: Container(
+                                width: 44,
+                                alignment: Alignment.center,
+                                margin: const EdgeInsets.only(right: 6),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.horizontal(
+                                    left: Radius.circular(13),
+                                  ),
+                                  border: Border(
+                                    right: BorderSide(color: Color(0xFFE2E8F0)),
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.inventory_2_rounded,
+                                  color: Color(0xFFD01119),
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Deskripsi (Opsional)
+                          _buildRequiredLabel('Deskripsi (Opsional)', required: false),
+                          TextField(
+                            controller: _descCtrl,
+                            maxLines: 3,
+                            minLines: 2,
+                            style: GoogleFonts.poppins(fontSize: 13),
+                            decoration: _fieldDecoration(
+                              hint: 'Masukkan deskripsi produk...',
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+
+                          // Collapsible optional detail (Harga Modal, Satuan & Barcode manual)
+                          InkWell(
+                            onTap: () =>
+                                setState(() => _showAdvanced = !_showAdvanced),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    _showAdvanced
+                                        ? Icons.expand_less_rounded
+                                        : Icons.tune_rounded,
+                                    size: 17,
+                                    color: const Color(0xFF64748B),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Detail Tambahan (Harga Modal, Satuan & Barcode)',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xFF475569),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
+                          ),
+                          if (_showAdvanced) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _costPriceCtrl,
+                                    keyboardType: TextInputType.number,
+                                    style: GoogleFonts.poppins(fontSize: 12.5),
+                                    decoration: _fieldDecoration(
+                                      hint: 'Harga Modal (HPP)',
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: PopupMenuButton<String>(
+                                    onSelected: (val) =>
+                                        setState(() => _unitCtrl.text = val),
+                                    itemBuilder: (_) => _unitOptions
+                                        .map(
+                                          (u) => PopupMenuItem(
+                                            value: u,
+                                            child: Text(u),
+                                          ),
+                                        )
+                                        .toList(),
+                                    child: AbsorbPointer(
+                                      child: TextField(
+                                        controller: _unitCtrl,
+                                        style: GoogleFonts.poppins(fontSize: 12.5),
+                                        decoration: _fieldDecoration(
+                                          hint: 'Satuan (pcs)',
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  flex: 2,
+                                  child: TextField(
+                                    controller: _barcodeCtrl,
+                                    style: GoogleFonts.poppins(fontSize: 12.5),
+                                    decoration: _fieldDecoration(
+                                      hint: 'Kode Barcode (opsional)',
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _minAlertCtrl,
+                                    keyboardType: TextInputType.number,
+                                    style: GoogleFonts.poppins(fontSize: 12.5),
+                                    decoration: _fieldDecoration(
+                                      hint: 'Min. Alert',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
+                          const SizedBox(height: 12),
 
-                      // ==========================================
-                      // 2. KODE BARCODE * + SCANNER & MAGIC ICONS
-                      // ==========================================
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _barcodeCtrl,
-                              onChanged: (_) => setState(() {}),
-                              style: const TextStyle(fontSize: 13),
-                              decoration: _inputDecoration(hintText: 'Kode Barcode *'),
+                          // Soft Pink Info Alert Box
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 11,
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          // QR Scanner Icon (Maroon)
-                          GestureDetector(
-                            onTap: _openScanner,
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: AppColors.roseTint,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(
-                                Icons.qr_code_scanner,
-                                color: AppColors.primary,
-                                size: 20,
-                              ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFEBEB),
+                              borderRadius: BorderRadius.circular(14),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          // Sparkle Magic Generate Icon (Amber)
-                          GestureDetector(
-                            onTap: _generateRandomBarcode,
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFFBEB),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(
-                                Icons.auto_awesome,
-                                color: Color(0xFFD97706),
-                                size: 20,
-                              ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 1),
+                                  child: Icon(
+                                    Icons.info_rounded,
+                                    color: Color(0xFFD01119),
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Informasi Produk',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFFD01119),
+                                        ),
+                                      ),
+                                      Text(
+                                        'Pastikan data produk sudah benar sebelum disimpan.',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 11,
+                                          color: const Color(0xFF475569),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-
-                      // ==========================================
-                      // 3. NAMA BARANG / PRODUK *
-                      // ==========================================
-                      TextField(
-                        controller: _nameCtrl,
-                        onChanged: (_) => setState(() {}),
-                        style: const TextStyle(fontSize: 13),
-                        decoration: _inputDecoration(hintText: 'Nama Barang / Produk *'),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // ==========================================
-                      // 4. KATEGORI PRODUK (DROPDOWN)
-                      // ==========================================
-                      DropdownButtonFormField<String>(
-                        value: _selectedCategory,
-                        style: const TextStyle(fontSize: 13, color: AppColors.onSurface),
-                        decoration: _inputDecoration(
-                          labelText: 'Kategori Produk',
-                          floatingLabel: true,
-                        ),
-                        icon: const Icon(Icons.arrow_drop_down, color: AppColors.onSurfaceVariant),
-                        items: _categoryOptions.map((c) {
-                          return DropdownMenuItem(value: c, child: Text(c));
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _selectedCategory = val);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-
-                      // ==========================================
-                      // 5. ROW HARGA MODAL & HARGA JUAL
-                      // ==========================================
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _costPriceCtrl,
-                              keyboardType: TextInputType.number,
-                              onChanged: (_) => setState(() {}),
-                              style: const TextStyle(fontSize: 13),
-                              decoration: _inputDecoration(
-                                hintText: 'Harga Modal (Rp)',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _sellPriceCtrl,
-                              keyboardType: TextInputType.number,
-                              onChanged: (_) => setState(() {}),
-                              style: const TextStyle(fontSize: 13),
-                              decoration: _inputDecoration(
-                                hintText: 'Harga Jual (Rp) *',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-
-                      // ==========================================
-                      // 6. ROW STOK SEKARANG & BATAS ALERT
-                      // ==========================================
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _stockCtrl,
-                              keyboardType: TextInputType.number,
-                              onChanged: (_) => setState(() {}),
-                              style: const TextStyle(fontSize: 13),
-                              decoration: _inputDecoration(
-                                labelText: 'Stok Sekarang',
-                                floatingLabel: true,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _minAlertCtrl,
-                              keyboardType: TextInputType.number,
-                              onChanged: (_) => setState(() {}),
-                              style: const TextStyle(fontSize: 13),
-                              decoration: _inputDecoration(
-                                labelText: 'Batas Alert',
-                                floatingLabel: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-
-                      // ==========================================
-                      // 7. SATUAN (pcs, kg, liter, bungkus, botol)
-                      // ==========================================
-                      PopupMenuButton<String>(
-                        onSelected: (val) {
-                          setState(() {
-                            _unitCtrl.text = val;
-                          });
-                        },
-                        itemBuilder: (context) => _unitOptions.map((u) {
-                          return PopupMenuItem(
-                            value: u,
-                            child: Text(u, style: const TextStyle(fontSize: 13)),
-                          );
-                        }).toList(),
-                        child: TextField(
-                          controller: _unitCtrl,
-                          onChanged: (_) => setState(() {}),
-                          style: const TextStyle(fontSize: 13),
-                          decoration: _inputDecoration(
-                            labelText: 'Satuan (pcs, kg, liter, bungkus, botol)',
-                            floatingLabel: true,
-                            suffixIcon: const Icon(Icons.arrow_drop_down,
-                                color: AppColors.onSurfaceVariant),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
+                    ),
                   ),
-                ),
-              ),
 
-              // ==========================================
-              // FOOTER ACTIONS: Batal & Simpan Produk
-              // ==========================================
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 10, 22, 20),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    // Batal
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      ),
-                      child: const Text(
-                        'Batal',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFBA1A1A),
+                  // 3. BOTTOM ACTION BUTTONS + DECORATIVE WAVE RIBBON
+                  Container(
+                    color: Colors.white,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 46,
+                                  child: OutlinedButton(
+                                    onPressed: () => Navigator.pop(context),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFF1F5F9),
+                                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(23),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Batal',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: const Color(0xFF1E293B),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 2,
+                                child: SizedBox(
+                                  height: 46,
+                                  child: ElevatedButton.icon(
+                                    onPressed: _isSaving ? null : _onSave,
+                                    icon: _isSaving
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : const Icon(Icons.save_rounded, size: 19),
+                                    label: Text(
+                                      isEdit ? 'Simpan Perubahan' : 'Simpan Produk',
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFC80C16),
+                                      foregroundColor: Colors.white,
+                                      elevation: 2,
+                                      shadowColor: const Color(0xFFC80C16)
+                                          .withValues(alpha: 0.35),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(23),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                        const SizedBox(
+                          height: 26,
+                          width: double.infinity,
+                          child: CustomPaint(painter: TokoMaduraBottomWavePainter()),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-
-                    // Simpan Produk Pill
-                    ElevatedButton(
-                      onPressed: _onSave,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _isFormValid
-                            ? AppColors.primary
-                            : const Color(0xFFE2E8F0),
-                        foregroundColor: _isFormValid
-                            ? Colors.white
-                            : const Color(0xFF64748B),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                      ),
-                      child: const Text(
-                        'Simpan Produk',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyPhotoThumb() {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(
-          Icons.add_photo_alternate_outlined,
-          size: 26,
-          color: Colors.orange.shade700,
-        ),
-        const SizedBox(height: 2),
-        Text(
-          'Foto',
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-            color: Colors.orange.shade800,
-          ),
-        ),
-      ],
-    );
-  }
-
-  InputDecoration _inputDecoration({
-    String? hintText,
-    String? labelText,
-    bool floatingLabel = false,
-    Widget? suffixIcon,
-  }) {
-    return InputDecoration(
-      hintText: hintText,
-      labelText: labelText,
-      floatingLabelBehavior:
-          floatingLabel ? FloatingLabelBehavior.always : FloatingLabelBehavior.auto,
-      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-      labelStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-      filled: true,
-      fillColor: Colors.white,
-      suffixIcon: suffixIcon,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0), width: 1),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        ],
       ),
     );
   }
 }
-

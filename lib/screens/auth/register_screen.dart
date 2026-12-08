@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/responsive.dart';
+import '../../widgets/google_logo.dart';
 import '../home/home_catalog_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -82,134 +84,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  Future<Map<String, String>?> _promptGoogleAccountInput(BuildContext context) async {
-    final emailCtrl = TextEditingController(text: widget.prefillEmail ?? '');
-    final nameCtrl = TextEditingController(text: widget.prefillName ?? '');
-    final formKey = GlobalKey<FormState>();
-
-    return showModalBottomSheet<Map<String, String>>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          left: 20,
-          right: 20,
-          top: 20,
-        ),
-        child: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Image.network(
-                    'https://www.gstatic.com/images/branding/product/2x/googleg_48dp.png',
-                    width: 24,
-                    height: 24,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata, size: 24, color: Colors.blue),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Daftar dengan Akun Google',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Masukkan email Google Anda untuk mendaftarkan akun baru ke database Toko Saya.',
-                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: nameCtrl,
-                decoration: InputDecoration(
-                  labelText: 'Nama Lengkap *',
-                  hintText: 'Cak Arip',
-                  prefixIcon: const Icon(Icons.person_outline, size: 20),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                validator: (v) => v == null || v.trim().isEmpty ? 'Nama wajib diisi' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  labelText: 'Alamat Email Google (@gmail.com) *',
-                  hintText: 'nama@gmail.com',
-                  prefixIcon: const Icon(Icons.mail_outline, size: 20),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return 'Email wajib diisi';
-                  if (!v.contains('@')) return 'Format email tidak valid';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: () {
-                  if (formKey.currentState!.validate()) {
-                    final email = emailCtrl.text.trim();
-                    final name = nameCtrl.text.trim();
-                    Navigator.pop(ctx, {
-                      'uid': 'google_${email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}',
-                      'email': email,
-                      'name': name,
-                      'photoUrl': '',
-                    });
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const Text('Daftarkan Akun Google Ini'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _handleGoogleRegister() async {
-    Map<String, String>? googleAccount = await AuthService().getGoogleAccountDetails();
-
-    if (googleAccount == null) {
-      if (!mounted) return;
-      googleAccount = await _promptGoogleAccountInput(context);
-      if (googleAccount == null) return;
-    }
-
     setState(() => _isLoading = true);
     _showLoadingDialog();
 
     try {
-      final auth = AuthService();
-      await auth.registerWithGoogleAccount(
-        email: googleAccount['email']!,
-        name: googleAccount['name'] ?? 'Pengguna Google',
-        uid: googleAccount['uid'] ?? 'google_${DateTime.now().millisecondsSinceEpoch}',
-        photoUrl: googleAccount['photoUrl'],
-      );
+      final cred = await AuthService().signInWithGoogle();
 
       _hideLoadingDialog();
       setState(() => _isLoading = false);
 
       if (mounted) {
+        final name = cred.user?.displayName ?? 'Pengguna Google';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Pendaftaran Akun Google berhasil! Selamat datang, ${googleAccount['name']}.'),
+            content: Text('Pendaftaran Akun Google berhasil! Selamat datang, $name.'),
             backgroundColor: AppColors.secondary,
           ),
         );
@@ -240,9 +129,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _showLoadingDialog();
 
     try {
-      final auth = AuthService();
-      await auth.signUpWithEmail(
-        name: _nameController.text.trim(),
+      await AuthService().signUpWithEmail(
+        nama: _nameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
@@ -284,14 +172,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    final screenWidth = mediaQuery.size.width;
+    final isSmallScreen = ResponsiveHelper.isSmallScreen(context);
+
     return Scaffold(
       backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         backgroundColor: const Color(0xFF800024),
         foregroundColor: Colors.white,
         elevation: 0,
         title: const Text(
           'Daftar Akun Baru',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
       ),
@@ -302,8 +197,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             // Top Gradient Banner
             Container(
               width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
                   colors: [
                     Color(0xFF800024),
                     Color(0xFFA31D38),
@@ -312,17 +207,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   end: Alignment.bottomCenter,
                 ),
                 borderRadius: BorderRadius.vertical(
-                  bottom: Radius.elliptical(380, 36),
+                  bottom: Radius.elliptical(screenWidth, 36),
                 ),
               ),
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 30),
+              padding: EdgeInsets.fromLTRB(
+                isSmallScreen ? 16 : 24,
+                12,
+                isSmallScreen ? 16 : 24,
+                24,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Daftarkan Akun Baru',
                     style: TextStyle(
-                      fontSize: 24,
+                      fontSize: (screenWidth * 0.06).clamp(18.0, 24.0),
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
@@ -331,7 +231,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Text(
                     'Daftarkan akun kasir atau toko Anda ke database untuk mulai mengelola stok & kasir.',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: isSmallScreen ? 11 : 12,
                       color: Colors.white.withOpacity(0.85),
                     ),
                   ),
@@ -341,7 +241,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
             // Form Register
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              padding: EdgeInsets.symmetric(
+                horizontal: isSmallScreen ? 16 : 24,
+                vertical: 18,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -350,7 +253,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     onTap: _isLoading ? null : _handleGoogleRegister,
                     borderRadius: BorderRadius.circular(16),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
@@ -366,33 +269,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Image.network(
-                            'https://www.gstatic.com/images/branding/product/2x/googleg_48dp.png',
-                            width: 22,
-                            height: 22,
-                            errorBuilder: (context, error, stackTrace) => const Text(
-                              'G',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.blue,
-                              ),
-                            ),
-                          ),
+                          const GoogleLogo(size: 20),
                           const SizedBox(width: 10),
-                          const Text(
-                            'Daftar dengan Akun Google',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.onSurface,
+                          Flexible(
+                            child: Text(
+                              'Daftar dengan Akun Google',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: isSmallScreen ? 13 : 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.onSurface,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
                   // Divider
                   Row(

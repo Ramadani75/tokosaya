@@ -10,13 +10,14 @@ class ResponsiveFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // If width is greater than 500px (Desktop or Tablet Browser)
-        if (constraints.maxWidth > 500) {
+        // If width is greater than 900px (Desktop Browser / Extra Wide Screen)
+        // Render centered phone/tablet frame
+        if (constraints.maxWidth > 900) {
           return Scaffold(
             backgroundColor: const Color(0xFF1E2124),
             body: Center(
               child: Container(
-                width: 430,
+                width: 440,
                 height: constraints.maxHeight.clamp(600, 932),
                 decoration: BoxDecoration(
                   color: AppColors.background,
@@ -40,7 +41,7 @@ class ResponsiveFrame extends StatelessWidget {
           );
         }
 
-        // Native mobile screen or small window
+        // Native mobile screen, phone, or tablet (<= 900px e.g. 360, 390, 412, 768)
         return Container(
           color: AppColors.background,
           child: child,

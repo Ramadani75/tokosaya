@@ -1,20 +1,20 @@
 {
   "project_info": {
-    "project_number": "123456789012",
-    "project_id": "tokomadura-pos-demo",
-    "storage_bucket": "tokomadura-pos-demo.firebasestorage.app"
+    "project_number": "1007148114599",
+    "project_id": "tokosaya-63ccf",
+    "storage_bucket": "tokosaya-63ccf.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:123456789012:android:abcdef0123456789012345",
+        "mobilesdk_app_id": "1:1007148114599:android:abcdef0123456789012345",
         "android_client_info": {
           "package_name": "com.example.tokosaya"
         }
       },
       "oauth_client": [
         {
-          "client_id": "123456789012-androidclientdummy.apps.googleusercontent.com",
+          "client_id": "1007148114599-androidclient.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.example.tokosaya",
@@ -22,20 +22,20 @@
           }
         },
         {
-          "client_id": "123456789012-webclientdummy.apps.googleusercontent.com",
+          "client_id": "1007148114599-webclient.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyDummyApiKeyForFirebaseMaduraDemo123"
+          "current_key": "AIzaSyAqBtf4s_EVi0d9ZmQb1JnHGwZN8Q3IsGI"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "123456789012-webclientdummy.apps.googleusercontent.com",
+              "client_id": "1007148114599-webclient.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
@@ -45,4 +45,3 @@
   ],
   "configuration_version": "1"
 }
-

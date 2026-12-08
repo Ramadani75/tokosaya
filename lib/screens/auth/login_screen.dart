@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
-import 'register_screen.dart';
+import '../../utils/responsive.dart';
+import '../../widgets/google_logo.dart';
 import '../home/home_catalog_screen.dart';
+import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -18,6 +21,97 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _rememberMe = true;
+
+  void _showForgotPasswordDialog() {
+    final resetEmailCtrl = TextEditingController(text: _emailController.text.trim());
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.lock_reset, color: AppColors.maduraRed),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Lupa Password?',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Masukkan alamat email akun Anda. Kami akan mengirimkan tautan untuk mengatur ulang kata sandi melalui Firebase.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.onSurfaceVariant, height: 1.3),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: resetEmailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: 'Alamat Email',
+                hintText: 'nama@email.com',
+                prefixIcon: const Icon(Icons.email_outlined, size: 20),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal', style: TextStyle(color: AppColors.textMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final email = resetEmailCtrl.text.trim();
+              if (email.isEmpty || !email.contains('@')) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Masukkan email yang valid!'),
+                    backgroundColor: AppColors.error,
+                  ),
+                );
+                return;
+              }
+              Navigator.pop(ctx);
+              try {
+                await AuthService().sendPasswordResetEmail(email);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Tautan reset kata sandi telah dikirim ke $email'),
+                      backgroundColor: AppColors.secondary,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Gagal mengirim reset email: $e'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.maduraRed,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text('Kirim Link'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -35,12 +129,12 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Dialog(
           backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              children: const [
-                CircularProgressIndicator(color: AppColors.primary),
+              children: [
+                CircularProgressIndicator(color: AppColors.maduraRed),
                 SizedBox(width: 16),
                 Text(
                   'Memproses...',
@@ -76,7 +170,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppColors.error.withOpacity(0.12),
+                color: AppColors.error.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.person_off_rounded, color: AppColors.error, size: 24),
@@ -100,8 +194,8 @@ class _LoginScreenState extends State<LoginScreen> {
           children: [
             Text(
               email.isNotEmpty
-                  ? 'Akun ($email) belum terdaftar di database sistem Toko Saya.'
-                  : 'Akun Anda belum terdaftar di database sistem Toko Saya.',
+                  ? 'Akun ($email) belum terdaftar di database sistem Toko Madura.'
+                  : 'Akun Anda belum terdaftar di database sistem Toko Madura.',
               style: const TextStyle(fontSize: 13, height: 1.4, color: AppColors.onSurface),
             ),
             const SizedBox(height: 12),
@@ -112,9 +206,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFFCA5A5)),
               ),
-              child: Row(
+              child: const Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Icon(Icons.info_outline, color: AppColors.error, size: 18),
                   SizedBox(width: 8),
                   Expanded(
@@ -153,7 +247,7 @@ class _LoginScreenState extends State<LoginScreen> {
             icon: const Icon(Icons.person_add_alt_1, size: 16),
             label: const Text('Daftar Sekarang'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
+              backgroundColor: AppColors.maduraRed,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
@@ -163,115 +257,12 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<Map<String, String>?> _promptGoogleAccountInput(BuildContext context) async {
-    final emailCtrl = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    return showModalBottomSheet<Map<String, String>>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          left: 20,
-          right: 20,
-          top: 20,
-        ),
-        child: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Image.network(
-                    'https://www.gstatic.com/images/branding/product/2x/googleg_48dp.png',
-                    width: 24,
-                    height: 24,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata, size: 24, color: Colors.blue),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Masuk dengan Akun Google',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Masukkan email akun Google yang sudah terdaftar untuk masuk ke aplikasi.',
-                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  labelText: 'Alamat Email Google (@gmail.com) *',
-                  hintText: 'nama@gmail.com',
-                  prefixIcon: const Icon(Icons.mail_outline, size: 20),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return 'Email wajib diisi';
-                  if (!v.contains('@')) return 'Format email tidak valid';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: () {
-                  if (formKey.currentState!.validate()) {
-                    final email = emailCtrl.text.trim();
-                    Navigator.pop(ctx, {
-                      'uid': 'google_${email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}',
-                      'email': email,
-                      'name': email.split('@').first,
-                      'photoUrl': '',
-                    });
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const Text('Masuk dengan Akun Ini'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _handleGoogleSignIn() async {
-    // 1. Attempt to get native Google Account details
-    Map<String, String>? googleAccount = await AuthService().getGoogleAccountDetails();
-
-    // 2. If native not supported or canceled, prompt user for Google email
-    if (googleAccount == null) {
-      if (!mounted) return;
-      googleAccount = await _promptGoogleAccountInput(context);
-      if (googleAccount == null) return; // User canceled
-    }
-
     setState(() => _isLoading = true);
     _showLoadingDialog();
 
     try {
-      final auth = AuthService();
-      await auth.signInWithGoogleAccount(
-        email: googleAccount['email']!,
-        name: googleAccount['name'] ?? 'Pengguna Google',
-        uid: googleAccount['uid'] ?? '',
-        photoUrl: googleAccount['photoUrl'],
-      );
+      await AuthService().signInWithGoogle();
 
       _hideLoadingDialog();
       setState(() => _isLoading = false);
@@ -281,12 +272,6 @@ class _LoginScreenState extends State<LoginScreen> {
           context,
           MaterialPageRoute(builder: (_) => const HomeCatalogScreen()),
         );
-      }
-    } on UserNotRegisteredException catch (e) {
-      _hideLoadingDialog();
-      setState(() => _isLoading = false);
-      if (mounted) {
-        _showNotRegisteredDialog(email: e.email, name: e.name);
       }
     } catch (e) {
       _hideLoadingDialog();
@@ -301,15 +286,15 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
 
     setState(() => _isLoading = true);
     _showLoadingDialog();
 
     try {
-      final auth = AuthService();
-      await auth.signInWithEmail(
+      await AuthService().signInWithEmail(
         email: email,
-        password: _passwordController.text.trim(),
+        password: password,
       );
 
       _hideLoadingDialog();
@@ -321,17 +306,16 @@ class _LoginScreenState extends State<LoginScreen> {
           MaterialPageRoute(builder: (_) => const HomeCatalogScreen()),
         );
       }
-    } on UserNotRegisteredException catch (e) {
-      _hideLoadingDialog();
-      setState(() => _isLoading = false);
-      if (mounted) {
-        _showNotRegisteredDialog(email: e.email);
-      }
     } catch (e) {
       _hideLoadingDialog();
       setState(() => _isLoading = false);
       if (mounted) {
-        _showErrorSnackBar(e.toString());
+        final errorMsg = e.toString();
+        if (errorMsg.contains('belum terdaftar')) {
+          _showNotRegisteredDialog(email: email);
+        } else {
+          _showErrorSnackBar(errorMsg);
+        }
       }
     }
   }
@@ -348,366 +332,689 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    final screenWidth = mediaQuery.size.width;
+    final isSmall = ResponsiveHelper.isSmallScreen(context);
+    final topPad = mediaQuery.padding.top;
+
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Column(
-          children: [
-            // ==========================================
-            // HEADER WAVY GRADIENT MERAH & PUTIH (BELONJO STYLE)
-            // ==========================================
-            Container(
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF800024), // Maroon Toko Madura
-                    Color(0xFFA31D38),
-                    Color(0xFFB12841),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.vertical(
-                  bottom: Radius.elliptical(380, 50),
-                ),
-              ),
-              padding: const EdgeInsets.fromLTRB(24, 52, 24, 40),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Store Branding Pill
-                  Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white.withOpacity(0.4), width: 1.5),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Image.asset(
-                          'assets/images/logo_warung.jpg',
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => const Icon(
-                            Icons.storefront,
-                            color: AppColors.primary,
-                            size: 24,
-                          ),
+      resizeToAvoidBottomInset: true,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // ==========================================
+                    // 1. TOP RED TOKO MADURA HERO HEADER
+                    // ==========================================
+                    Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFFB30016), Color(0xFFD6001C), Color(0xFFE30B24)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Stack(
+                        clipBehavior: Clip.none,
                         children: [
-                          const Text(
-                            'Warung Madura POS',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                              letterSpacing: -0.2,
+                          // Yellow + Crimson curved decorative accent top-right
+                          Positioned(
+                            top: -28,
+                            right: -32,
+                            child: Container(
+                              width: 170,
+                              height: 110,
+                              decoration: BoxDecoration(
+                                color: AppColors.maduraYellowBright,
+                                borderRadius: BorderRadius.circular(80),
+                              ),
                             ),
                           ),
-                          Text(
-                            'Belanja segar & sistem kasir cepat',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.white.withOpacity(0.85),
+                          Positioned(
+                            top: -42,
+                            right: -20,
+                            child: Container(
+                              width: 165,
+                              height: 105,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE5001E),
+                                borderRadius: BorderRadius.circular(80),
+                              ),
+                            ),
+                          ),
+
+                          // Storefront Photo on right side alongside "Selamat Datang!"
+                          Positioned(
+                            right: 0,
+                            bottom: 14,
+                            child: _LoginStorefrontGraphic(
+                              width: isSmall ? 172 : 205,
+                              height: isSmall ? 130 : 155,
+                            ),
+                          ),
+
+                          // Left Column: Brand + Selamat Datang! + Subtitle
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              isSmall ? 16 : 20,
+                              topPad + 14,
+                              isSmall ? 155 : 185,
+                              38,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // TOKO MADURA Speed Cart Logo + Yellow Swoosh ("sles kuning")
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    _MaduraSpeedCartLogo(
+                                      width: isSmall ? 46 : 52,
+                                      height: isSmall ? 36 : 40,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'TOKO',
+                                            style: GoogleFonts.poppins(
+                                              color: Colors.white,
+                                              fontSize: isSmall ? 10 : 11,
+                                              fontWeight: FontWeight.w700,
+                                              fontStyle: FontStyle.italic,
+                                              letterSpacing: 1.0,
+                                              height: 1.0,
+                                            ),
+                                          ),
+                                          Text(
+                                            'MADURA',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.poppins(
+                                              color: AppColors.maduraYellowBright,
+                                              fontSize: isSmall ? 18 : 21,
+                                              fontWeight: FontWeight.w800,
+                                              fontStyle: FontStyle.italic,
+                                              letterSpacing: 0.3,
+                                              height: 1.0,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          // Sles / Garis Lengkungan Kuning di bawah MADURA
+                                          SizedBox(
+                                            width: isSmall ? 92 : 108,
+                                            height: 5,
+                                            child: CustomPaint(
+                                              painter: _YellowSwooshUnderlinePainter(),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            'Murah • Lengkap • Dekat',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.poppins(
+                                              color: Colors.white,
+                                              fontSize: 8.5,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 18),
+
+                                // "Selamat Datang!" with yellow sparkle
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Flexible(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Selamat',
+                                            style: GoogleFonts.poppins(
+                                              color: Colors.white,
+                                              fontSize: isSmall ? 24 : 28,
+                                              fontWeight: FontWeight.bold,
+                                              fontStyle: FontStyle.italic,
+                                              height: 1.05,
+                                            ),
+                                          ),
+                                          Text(
+                                            'Datang!',
+                                            style: GoogleFonts.poppins(
+                                              color: AppColors.maduraYellowBright,
+                                              fontSize: isSmall ? 26 : 30,
+                                              fontWeight: FontWeight.w800,
+                                              fontStyle: FontStyle.italic,
+                                              height: 1.05,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Icon(
+                                      Icons.auto_awesome,
+                                      color: AppColors.maduraYellowBright,
+                                      size: 20,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+
+                                // Subtitle
+                                Text(
+                                  'Belanja lebih mudah\ndi Toko Madura',
+                                  style: GoogleFonts.poppins(
+                                    color: Colors.white.withValues(alpha: 0.95),
+                                    fontSize: isSmall ? 12 : 13.5,
+                                    fontWeight: FontWeight.w400,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 28),
-
-                  // Headline "Halo, Selamat Datang!"
-                  const Text(
-                    'Halo,\nSelamat Datang!',
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      height: 1.15,
-                      letterSpacing: -0.5,
                     ),
-                  ),
-                  const SizedBox(height: 10),
 
-                  // Subtitle
-                  Text(
-                    'Masuk untuk mulai belanja kebutuhan sehari-hari & kelola penjualan warung dengan mudah.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Colors.white.withOpacity(0.9),
-                      height: 1.4,
+                    // ==========================================
+                    // 2. CURVED WHITE BODY SHEET
+                    // ==========================================
+                    Expanded(
+                      child: Transform.translate(
+                        offset: const Offset(0, -22),
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+                          ),
+                          padding: EdgeInsets.fromLTRB(
+                            isSmall ? 18 : 24,
+                            18,
+                            isSmall ? 18 : 24,
+                            16,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Center Phone + Yellow Shopping Bag Illustration
+                              const Center(child: _LoginCenterIllustration()),
+                              const SizedBox(height: 12),
+
+                              // "Login ke Akun Anda" + subtitle
+                              Text(
+                                'Login ke Akun Anda',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.poppins(
+                                  fontSize: isSmall ? 18.5 : 21,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF191C1E),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Nikmati pengalaman belanja yang lebih praktis\ndi Toko Madura',
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.poppins(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w400,
+                                  color: const Color(0xFF64748B),
+                                  height: 1.35,
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+
+                              // Form (Email/HP & Password)
+                              Form(
+                                key: _formKey,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    // Email / Nomor Handphone Pill Input
+                                    TextFormField(
+                                      controller: _emailController,
+                                      keyboardType: TextInputType.emailAddress,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: const Color(0xFF191C1E),
+                                      ),
+                                      decoration: InputDecoration(
+                                        hintText: 'Email / Nomor Handphone',
+                                        hintStyle: GoogleFonts.poppins(
+                                          color: const Color(0xFF94A3B8),
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w400,
+                                        ),
+                                        filled: true,
+                                        fillColor: const Color(0xFFEDEFF2),
+                                        prefixIcon: const Icon(
+                                          Icons.smartphone_rounded,
+                                          color: Color(0xFF64748B),
+                                          size: 20,
+                                        ),
+                                        contentPadding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 15,
+                                        ),
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(14),
+                                          borderSide: BorderSide.none,
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(14),
+                                          borderSide: const BorderSide(
+                                            color: AppColors.maduraRed,
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                      ),
+                                      validator: (v) {
+                                        if (v == null || v.trim().isEmpty) {
+                                          return 'Email wajib diisi!';
+                                        }
+                                        if (!v.contains('@')) {
+                                          return 'Masukkan email terdaftar (cth: nama@email.com)';
+                                        }
+                                        return null;
+                                      },
+                                    ),
+                                    const SizedBox(height: 12),
+
+                                    // Password Pill Input
+                                    TextFormField(
+                                      controller: _passwordController,
+                                      obscureText: _obscurePassword,
+                                      style: GoogleFonts.poppins(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: const Color(0xFF191C1E),
+                                      ),
+                                      decoration: InputDecoration(
+                                        hintText: 'Password',
+                                        hintStyle: GoogleFonts.poppins(
+                                          color: const Color(0xFF94A3B8),
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w400,
+                                        ),
+                                        filled: true,
+                                        fillColor: const Color(0xFFEDEFF2),
+                                        prefixIcon: const Icon(
+                                          Icons.lock_rounded,
+                                          color: Color(0xFF64748B),
+                                          size: 20,
+                                        ),
+                                        suffixIcon: IconButton(
+                                          icon: Icon(
+                                            _obscurePassword
+                                                ? Icons.visibility_off_rounded
+                                                : Icons.visibility_rounded,
+                                            color: const Color(0xFF64748B),
+                                            size: 20,
+                                          ),
+                                          onPressed: () =>
+                                              setState(() => _obscurePassword = !_obscurePassword),
+                                        ),
+                                        contentPadding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 15,
+                                        ),
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(14),
+                                          borderSide: BorderSide.none,
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(14),
+                                          borderSide: const BorderSide(
+                                            color: AppColors.maduraRed,
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                      ),
+                                      validator: (v) {
+                                        if (v == null || v.isEmpty) {
+                                          return 'Password wajib diisi!';
+                                        }
+                                        if (v.length < 6) {
+                                          return 'Minimal 6 karakter!';
+                                        }
+                                        return null;
+                                      },
+                                    ),
+                                    const SizedBox(height: 10),
+
+                                    // Remember Me (Red Checkbox) & Lupa Password?
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        InkWell(
+                                          onTap: () =>
+                                              setState(() => _rememberMe = !_rememberMe),
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              SizedBox(
+                                                width: 22,
+                                                height: 22,
+                                                child: Checkbox(
+                                                  value: _rememberMe,
+                                                  activeColor: AppColors.maduraRed,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius: BorderRadius.circular(5),
+                                                  ),
+                                                  onChanged: (val) =>
+                                                      setState(() => _rememberMe = val ?? true),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              const Text(
+                                                'Ingat Saya',
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: Color(0xFF334155),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: _showForgotPasswordDialog,
+                                          style: TextButton.styleFrom(
+                                            visualDensity: VisualDensity.compact,
+                                            padding: EdgeInsets.zero,
+                                          ),
+                                          child: const Text(
+                                            'Lupa Password?',
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.maduraRed,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 14),
+
+                                    // Red Gradient Pill Login Button ("Login ->")
+                                    GestureDetector(
+                                      onTap: _isLoading ? null : _handleEmailLogin,
+                                      child: Container(
+                                        height: 50,
+                                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                            colors: [Color(0xFFB30016), Color(0xFFDF0822)],
+                                            begin: Alignment.centerLeft,
+                                            end: Alignment.centerRight,
+                                          ),
+                                          borderRadius: BorderRadius.circular(28),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: AppColors.maduraRed.withValues(alpha: 0.32),
+                                              blurRadius: 10,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            const SizedBox(width: 20),
+                                            Expanded(
+                                              child: Text(
+                                                'Login',
+                                                textAlign: TextAlign.center,
+                                                style: GoogleFonts.poppins(
+                                                  color: Colors.white,
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                            const Icon(
+                                              Icons.arrow_forward_rounded,
+                                              color: Colors.white,
+                                              size: 20,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+
+                              // Divider "atau login dengan"
+                              Row(
+                                children: [
+                                  Expanded(child: Divider(color: Colors.grey.shade300, height: 1)),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    child: Text(
+                                      'atau login dengan',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: Colors.grey.shade600,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(child: Divider(color: Colors.grey.shade300, height: 1)),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+
+                              // 2 Side-by-Side Buttons: Google & Apple
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: _isLoading ? null : _handleGoogleSignIn,
+                                      style: OutlinedButton.styleFrom(
+                                        backgroundColor: Colors.white,
+                                        foregroundColor: AppColors.onSurface,
+                                        side: BorderSide(color: Colors.grey.shade300),
+                                        padding: const EdgeInsets.symmetric(vertical: 12),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(24),
+                                        ),
+                                      ),
+                                      child: const Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          GoogleLogo(size: 18),
+                                          SizedBox(width: 8),
+                                          Text(
+                                            'Google',
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.onSurface,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Gunakan login Google atau Email untuk masuk ke Toko Madura.',
+                                            ),
+                                            backgroundColor: AppColors.maduraRed,
+                                          ),
+                                        );
+                                      },
+                                      style: OutlinedButton.styleFrom(
+                                        backgroundColor: Colors.white,
+                                        foregroundColor: Colors.black,
+                                        side: BorderSide(color: Colors.grey.shade300),
+                                        padding: const EdgeInsets.symmetric(vertical: 12),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(24),
+                                        ),
+                                      ),
+                                      child: const Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(Icons.apple, size: 20, color: Colors.black),
+                                          SizedBox(width: 6),
+                                          Text(
+                                            'Apple',
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.black,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 18),
+
+                              // "Belum punya akun? Daftar Sekarang ->"
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    'Belum punya akun? ',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: Colors.grey.shade600,
+                                    ),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => const RegisterScreen(),
+                                        ),
+                                      );
+                                    },
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Daftar Sekarang',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.maduraRed,
+                                          ),
+                                        ),
+                                        SizedBox(width: 3),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          color: AppColors.maduraRed,
+                                          size: 14,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+
+                    // ==========================================
+                    // 3. BOTTOM DEGRADASI WARNA MERAH & KUNING KHAS TOKO MADURA
+                    // ==========================================
+                    SizedBox(
+                      height: 58 + mediaQuery.padding.bottom,
+                      width: screenWidth,
+                      child: CustomPaint(
+                        painter: _BottomRibbonPainter(),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
+          );
+        },
+      ),
+    );
+  }
+}
 
-            // ==========================================
-            // CONTENT BODY (WHITE CONTAINER)
-            // ==========================================
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 4 Feature Cards (2x2 Grid)
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 2.2,
-                    children: [
-                      _buildFeatureCard(
-                        icon: Icons.shopping_bag_outlined,
-                        title: 'Belanja lebih\nmudah & cepat',
-                      ),
-                      _buildFeatureCard(
-                        icon: Icons.star_border_rounded,
-                        title: 'Kumpulkan koin\n& reward omset',
-                      ),
-                      _buildFeatureCard(
-                        icon: Icons.bolt_rounded,
-                        title: 'Pengiriman & stok\nexpress 15 menit',
-                      ),
-                      _buildFeatureCard(
-                        icon: Icons.verified_user_outlined,
-                        title: 'Transaksi kasir\naman & terpercaya',
-                      ),
+/// Foto Toko Madura asli di sisi kanan header Login samping "Selamat Datang!"
+class _LoginStorefrontGraphic extends StatelessWidget {
+  final double width;
+  final double height;
+
+  const _LoginStorefrontGraphic({
+    required this.width,
+    required this.height,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: ClipPath(
+        clipper: _StorefrontSlantClipper(),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              'assets/images/toko_madura_store.jpg',
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              errorBuilder: (_, __, ___) => Container(
+                color: const Color(0xFFD6001C),
+                alignment: Alignment.center,
+                child: const _MaduraSpeedCartLogo(width: 48, height: 38),
+              ),
+            ),
+            // Soft red blend on left & top edge so it melts seamlessly into the red hero header
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFFC80019).withValues(alpha: 0.72),
+                      const Color(0xFFD6001C).withValues(alpha: 0.12),
+                      Colors.transparent,
                     ],
+                    stops: const [0.0, 0.24, 0.50],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
                   ),
-                  const SizedBox(height: 22),
-
-                  // Divider "Masuk dengan"
-                  Row(
-                    children: [
-                      Expanded(child: Divider(color: Colors.grey.shade300, height: 1)),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          'Masuk dengan',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: Colors.grey.shade600,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      Expanded(child: Divider(color: Colors.grey.shade300, height: 1)),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Big Button: Lanjutkan dengan Google
-                  InkWell(
-                    onTap: _isLoading ? null : _handleGoogleSignIn,
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.04),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Image.network(
-                            'https://www.gstatic.com/images/branding/product/2x/googleg_48dp.png',
-                            width: 22,
-                            height: 22,
-                            errorBuilder: (context, error, stackTrace) => const Text(
-                              'G',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.blue,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          const Text(
-                            'Lanjutkan dengan Google',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.onSurface,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-
-                  // Form Email & Password
-                  Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Email Field
-                        TextFormField(
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: InputDecoration(
-                            labelText: 'Alamat Email',
-                            hintText: 'nama@email.com',
-                            prefixIcon: const Icon(Icons.email_outlined, size: 20),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-                            ),
-                          ),
-                          validator: (v) {
-                            if (v == null || v.trim().isEmpty) return 'Email wajib diisi!';
-                            if (!v.contains('@')) return 'Format email tidak valid!';
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Password Field
-                        TextFormField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          decoration: InputDecoration(
-                            labelText: 'Kata Sandi',
-                            hintText: '••••••••',
-                            prefixIcon: const Icon(Icons.lock_outline, size: 20),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                size: 20,
-                              ),
-                              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-                            ),
-                          ),
-                          validator: (v) {
-                            if (v == null || v.isEmpty) return 'Kata sandi wajib diisi!';
-                            if (v.length < 6) return 'Minimal 6 karakter!';
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Tombol Masuk
-                        ElevatedButton(
-                          onPressed: _isLoading ? null : _handleEmailLogin,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            elevation: 1,
-                          ),
-                          child: const Text(
-                            'Masuk ke Akun',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Link ke Register
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Belum punya akun? ',
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                      ),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                          );
-                        },
-                        child: const Text(
-                          'Daftar Sekarang',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Terms & Security Badge
-                  Center(
-                    child: Text(
-                      'Dengan masuk, kamu menyetujui Syarat & Ketentuan serta Kebijakan Privasi Warung Madura.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: Colors.grey.shade500,
-                        height: 1.3,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.shield_outlined, size: 14, color: Colors.grey.shade500),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Security & Safe POS Auth',
-                        style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
           ],
@@ -715,33 +1022,170 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
 
-  Widget _buildFeatureCard({
-    required IconData icon,
-    required String title,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-      ),
-      child: Row(
+class _StorefrontSlantClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final path = Path()
+      ..moveTo(size.width * 0.14, size.height * 0.22)
+      ..quadraticBezierTo(size.width * 0.45, size.height * 0.04, size.width, 0)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..quadraticBezierTo(
+        size.width * 0.02,
+        size.height * 0.45,
+        size.width * 0.14,
+        size.height * 0.22,
+      )
+      ..close();
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant _StorefrontSlantClipper oldClipper) => false;
+}
+
+/// Ilustrasi Tengah HP Berawning & Tas Belanja Kuning (di atas "Login ke Akun Anda")
+class _LoginCenterIllustration extends StatelessWidget {
+  const _LoginCenterIllustration();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 190,
+      height: 102,
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          Icon(icon, size: 20, color: AppColors.primary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF334155),
-                height: 1.25,
+          // Soft pink blob backdrop
+          Container(
+            width: 175,
+            height: 76,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFCE7EA),
+              borderRadius: BorderRadius.circular(40),
+            ),
+          ),
+          // 3 small red ray accents top-left
+          Positioned(
+            top: 8,
+            left: 16,
+            child: Transform.rotate(
+              angle: -0.4,
+              child: const Icon(
+                Icons.wifi_rounded,
+                color: AppColors.maduraRed,
+                size: 16,
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          // Red Smartphone with Awning
+          Positioned(
+            left: 44,
+            top: 6,
+            child: Transform.rotate(
+              angle: -0.05,
+              child: Container(
+                width: 62,
+                height: 92,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E293B),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.16),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                padding: const EdgeInsets.all(3),
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFE0122B), Color(0xFFB30016)],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Column(
+                    children: [
+                      // Mini Red & White Awning on top of phone
+                      Row(
+                        children: List.generate(5, (i) {
+                          return Expanded(
+                            child: Container(
+                              height: 9,
+                              decoration: BoxDecoration(
+                                color: i.isEven ? AppColors.maduraRed : Colors.white,
+                                borderRadius: const BorderRadius.vertical(
+                                  bottom: Radius.circular(3),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                      const Expanded(
+                        child: Center(
+                          child: _MaduraSpeedCartLogo(
+                            width: 38,
+                            height: 30,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // Yellow Shopping Bag
+          Positioned(
+            right: 36,
+            bottom: 4,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Bag handle
+                Container(
+                  width: 22,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: const Color(0xFFEAB308), width: 2.5),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+                  ),
+                ),
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFFEA00), Color(0xFFFACC15)],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.14),
+                        blurRadius: 6,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: const Center(
+                    child: _MaduraSpeedCartLogo(
+                      width: 32,
+                      height: 26,
+                      cartColor: AppColors.maduraRedDark,
+                      streakColor: AppColors.maduraRed,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -750,3 +1194,277 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+/// Gelombang degradasi warna merah-kuning khas Toko Madura di bawah keterangan belum punya akun
+class _BottomRibbonPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(0, 0, size.width, size.height);
+
+    // 1. Soft white-to-warm fade at the top edge of the wave container
+    final topFadePaint = Paint()
+      ..shader = const LinearGradient(
+        colors: [Colors.white, Color(0xFFFFF8E8)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ).createShader(rect);
+    canvas.drawRect(rect, topFadePaint);
+
+    // 2. Degradasi Pita Kuning Emas (Belakang)
+    final yellowPaint = Paint()
+      ..shader = const LinearGradient(
+        colors: [
+          Color(0xFFFFEA00),
+          Color(0xFFFFD000),
+          Color(0xFFFFA800),
+        ],
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+      ).createShader(rect);
+
+    final yellowPath = Path()
+      ..moveTo(0, size.height * 0.28)
+      ..cubicTo(
+        size.width * 0.22,
+        size.height * 0.14,
+        size.width * 0.48,
+        size.height * 0.72,
+        size.width * 0.78,
+        size.height * 0.42,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.90,
+        size.height * 0.26,
+        size.width,
+        size.height * 0.08,
+      )
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(yellowPath, yellowPaint);
+
+    // 3. Degradasi Gelombang Merah Utama (Tengah)
+    final redPaint = Paint()
+      ..shader = const LinearGradient(
+        colors: [
+          Color(0xFFDF0822),
+          Color(0xFFC80019),
+          Color(0xFF9E0012),
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(rect);
+
+    final redPath = Path()
+      ..moveTo(0, size.height * 0.56)
+      ..cubicTo(
+        size.width * 0.26,
+        size.height * 0.34,
+        size.width * 0.52,
+        size.height * 0.86,
+        size.width * 0.80,
+        size.height * 0.44,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.92,
+        size.height * 0.20,
+        size.width,
+        size.height * 0.14,
+      )
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(redPath, redPaint);
+
+    // 4. Lapisan Degradasi Merah Gelap di sisi kanan bawah untuk kedalaman visual
+    final darkRedPaint = Paint()
+      ..shader = const LinearGradient(
+        colors: [
+          Color(0xFFD6001C),
+          Color(0xFF9B0012),
+        ],
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+      ).createShader(rect);
+
+    final darkRedPath = Path()
+      ..moveTo(size.width * 0.42, size.height)
+      ..quadraticBezierTo(
+        size.width * 0.74,
+        size.height * 0.74,
+        size.width,
+        size.height * 0.28,
+      )
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(darkRedPath, darkRedPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BottomRibbonPainter oldDelegate) => false;
+}
+
+/// Logo Keranjang Belanja Cepat khas Toko Madura (keranjang kotak-kotak + 3 garis kecepatan kuning)
+class _MaduraSpeedCartLogo extends StatelessWidget {
+  final double width;
+  final double height;
+  final Color cartColor;
+  final Color streakColor;
+
+  const _MaduraSpeedCartLogo({
+    this.width = 48,
+    this.height = 38,
+    this.cartColor = Colors.white,
+    this.streakColor = AppColors.maduraYellowBright,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: height,
+      child: CustomPaint(
+        painter: _MaduraSpeedCartPainter(
+          cartColor: cartColor,
+          streakColor: streakColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _MaduraSpeedCartPainter extends CustomPainter {
+  final Color cartColor;
+  final Color streakColor;
+
+  const _MaduraSpeedCartPainter({
+    required this.cartColor,
+    required this.streakColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // 1. 3 Garis Kecepatan Kuning di sebelah kiri keranjang
+    final streakPaint = Paint()
+      ..color = streakColor
+      ..strokeWidth = (h * 0.085).clamp(1.6, 3.2)
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawLine(
+      Offset(w * 0.04, h * 0.29),
+      Offset(w * 0.25, h * 0.29),
+      streakPaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.0, h * 0.43),
+      Offset(w * 0.28, h * 0.43),
+      streakPaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.10, h * 0.57),
+      Offset(w * 0.31, h * 0.57),
+      streakPaint,
+    );
+
+    // 2. Keranjang Belanja Putih dengan jaring kotak-kotak
+    final cartStroke = Paint()
+      ..color = cartColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (h * 0.08).clamp(1.6, 3.0)
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final gridStroke = Paint()
+      ..color = cartColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = (h * 0.055).clamp(1.1, 2.2)
+      ..strokeCap = StrokeCap.round;
+
+    // Gagang + Rangka Utama Keranjang
+    final framePath = Path()
+      ..moveTo(w * 0.21, h * 0.14)
+      ..lineTo(w * 0.33, h * 0.14)
+      ..lineTo(w * 0.44, h * 0.62)
+      ..lineTo(w * 0.84, h * 0.62)
+      ..lineTo(w * 0.94, h * 0.26)
+      ..lineTo(w * 0.36, h * 0.26);
+    canvas.drawPath(framePath, cartStroke);
+
+    // Rangka bawah tempat roda
+    final chassisPath = Path()
+      ..moveTo(w * 0.44, h * 0.62)
+      ..lineTo(w * 0.40, h * 0.73)
+      ..lineTo(w * 0.85, h * 0.73);
+    canvas.drawPath(chassisPath, cartStroke);
+
+    // Garis horizontal jaring keranjang (2 baris agar jadi kotak-kotak rapi)
+    canvas.drawLine(
+      Offset(w * 0.385, h * 0.38),
+      Offset(w * 0.905, h * 0.38),
+      gridStroke,
+    );
+    canvas.drawLine(
+      Offset(w * 0.415, h * 0.50),
+      Offset(w * 0.875, h * 0.50),
+      gridStroke,
+    );
+
+    // Garis vertikal jaring keranjang (3 sekat)
+    canvas.drawLine(
+      Offset(w * 0.50, h * 0.26),
+      Offset(w * 0.54, h * 0.62),
+      gridStroke,
+    );
+    canvas.drawLine(
+      Offset(w * 0.65, h * 0.26),
+      Offset(w * 0.66, h * 0.62),
+      gridStroke,
+    );
+    canvas.drawLine(
+      Offset(w * 0.80, h * 0.26),
+      Offset(w * 0.76, h * 0.62),
+      gridStroke,
+    );
+
+    // 2 Roda Keranjang
+    final wheelRadius = (h * 0.085).clamp(1.8, 3.6);
+    final wheelPaint = Paint()
+      ..color = cartColor
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(w * 0.48, h * 0.86), wheelRadius, wheelPaint);
+    canvas.drawCircle(Offset(w * 0.79, h * 0.86), wheelRadius, wheelPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MaduraSpeedCartPainter oldDelegate) =>
+      oldDelegate.cartColor != cartColor || oldDelegate.streakColor != streakColor;
+}
+
+/// Garis lengkung kuning ("sles kuning") tepat di bawah tulisan MADURA
+class _YellowSwooshUnderlinePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..shader = const LinearGradient(
+        colors: [
+          Color(0xFFFFEA00),
+          Color(0xFFFFD000),
+          Color(0xFFFFB300),
+        ],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
+      ..style = PaintingStyle.fill;
+
+    final path = Path()
+      ..moveTo(0, size.height * 0.75)
+      ..quadraticBezierTo(size.width * 0.45, 0, size.width, size.height * 0.35)
+      ..quadraticBezierTo(size.width * 0.48, size.height * 0.55, 0, size.height)
+      ..close();
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _YellowSwooshUnderlinePainter oldDelegate) => false;
+}

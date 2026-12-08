@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../providers/pos_provider.dart';
 import '../../models/transaction.dart';
 import '../../theme/app_theme.dart';
@@ -51,62 +50,6 @@ class ReceiptScreen extends StatelessWidget {
             child: const Text('Tutup'),
           ),
         ],
-      ),
-    );
-  }
-
-  void _sendWhatsAppReceipt(BuildContext context, PosProvider pos) async {
-    final buffer = StringBuffer();
-    buffer.writeln('🧾 *STRUK PEMBELIAN ${pos.storeProfile.name}*');
-    buffer.writeln('${pos.storeProfile.slogan}');
-    buffer.writeln('${pos.storeProfile.address}');
-    buffer.writeln('--------------------------------');
-    buffer.writeln('No Nota: ${transaction.invoiceNumber}');
-    buffer.writeln('Waktu: ${transaction.timestamp.day}/${transaction.timestamp.month}/${transaction.timestamp.year} ${transaction.timestamp.hour}:${transaction.timestamp.minute}');
-    buffer.writeln('Kasir: ${transaction.cashierName}');
-    buffer.writeln('--------------------------------');
-    for (final item in transaction.items) {
-      buffer.writeln('${item.product.name}');
-      buffer.writeln('  ${item.quantity} x ${CurrencyFormatter.format(item.product.sellPrice)} = ${CurrencyFormatter.format(item.subtotal)}');
-    }
-    if (transaction.plasticFee > 0) {
-      buffer.writeln('Kantong Plastik = ${CurrencyFormatter.format(transaction.plasticFee)}');
-    }
-    buffer.writeln('--------------------------------');
-    buffer.writeln('*TOTAL: ${CurrencyFormatter.format(transaction.totalAmount)}*');
-    buffer.writeln('Metode: ${transaction.paymentMethod}');
-    buffer.writeln('Bayar: ${CurrencyFormatter.format(transaction.cashPaid)}');
-    if (transaction.paymentMethod == 'Tunai') {
-      buffer.writeln('Kembalian: ${CurrencyFormatter.format(transaction.changeAmount)}');
-    }
-    buffer.writeln('--------------------------------');
-    buffer.writeln('${pos.storeProfile.footerMessage}');
-
-    final encoded = Uri.encodeComponent(buffer.toString());
-    final url = Uri.parse('https://wa.me/?text=$encoded');
-
-    try {
-      if (await canLaunchUrl(url)) {
-        await launchUrl(url, mode: LaunchMode.externalApplication);
-      } else if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Format struk WhatsApp siap dikirimkan!')),
-        );
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Format teks WhatsApp disiapkan.')),
-        );
-      }
-    }
-  }
-
-  void _shareReceiptDigital(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Tautan struk digital berhasil disalin ke clipboard!'),
-        backgroundColor: AppColors.secondary,
       ),
     );
   }
@@ -181,14 +124,14 @@ class ReceiptScreen extends StatelessWidget {
               transaction: transaction,
               storeProfile: pos.storeProfile,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
-            // Action 1: Print Thermal Bluetooth
+            // Action: Cetak ke Printer Thermal Bluetooth
             InkWell(
               onTap: () => _printThermal(context, pos),
               borderRadius: BorderRadius.circular(16),
               child: Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
                   color: AppColors.primary,
                   borderRadius: BorderRadius.circular(16),
@@ -203,15 +146,15 @@ class ReceiptScreen extends StatelessWidget {
                 child: Row(
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      width: 42,
+                      height: 42,
                       decoration: BoxDecoration(
                         color: Colors.white.withOpacity(0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.print, color: Colors.white, size: 22),
+                      child: const Icon(Icons.print_rounded, color: Colors.white, size: 24),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,11 +162,12 @@ class ReceiptScreen extends StatelessWidget {
                           const Text(
                             'Cetak ke Printer Thermal',
                             style: TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 14,
                               fontWeight: FontWeight.bold,
                               color: Colors.white,
                             ),
                           ),
+                          const SizedBox(height: 2),
                           Row(
                             children: [
                               Container(
@@ -234,12 +178,16 @@ class ReceiptScreen extends StatelessWidget {
                                   shape: BoxShape.circle,
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${pos.printerSettings.deviceName} Terhubung',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.white.withOpacity(0.85),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  '${pos.printerSettings.deviceName} Terhubung',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white.withOpacity(0.85),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ],
@@ -252,98 +200,12 @@ class ReceiptScreen extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-
-            // Action 2: WhatsApp
-            InkWell(
-              onTap: () => _sendWhatsAppReceipt(context, pos),
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.secondary,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.chat_bubble_outline, color: Colors.white, size: 22),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Kirim Struk via WhatsApp',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                          Text(
-                            'Format teks rapi langsung ke HP pembeli',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.white70,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right, color: Colors.white),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // Action 3: Bagikan Digital
-            InkWell(
-              onTap: () => _shareReceiptDigital(context),
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.share_outlined, color: AppColors.onSurface, size: 22),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Bagikan Struk Digital',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.onSurface,
-                            ),
-                          ),
-                          Text(
-                            'Simpan atau kirim link nota elektronik',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.open_in_new, color: AppColors.onSurfaceVariant, size: 20),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
 
             // Mulai Transaksi Baru Button
             ElevatedButton.icon(
               onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.add_circle, color: AppColors.primary),
+              icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
               label: const Text(
                 'Mulai Transaksi Baru (+)',
                 style: TextStyle(
@@ -365,4 +227,3 @@ class ReceiptScreen extends StatelessWidget {
     );
   }
 }
-

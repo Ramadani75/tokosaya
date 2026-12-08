@@ -2,20 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/pos_provider.dart';
 import '../theme/app_theme.dart';
-import '../widgets/stock_alert_bottom_sheet.dart';
-import 'kasir/kasir_screen.dart';
-import 'stok/stok_screen.dart';
-import 'laporan/laporan_screen.dart';
-import 'pengaturan/pengaturan_screen.dart';
+import 'akun/akun_screen.dart';
+import 'beranda/beranda_screen.dart';
+import 'kategori/kategori_screen.dart';
+import 'keranjang/keranjang_screen.dart';
+import 'scan/scan_barcode_screen.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   final VoidCallback? onProfileTap;
   final String? userPhotoUrl;
+  final String? userName;
+  final String? userEmail;
 
   const MainNavigationScreen({
     super.key,
     this.onProfileTap,
     this.userPhotoUrl,
+    this.userName,
+    this.userEmail,
   });
 
   @override
@@ -24,286 +28,209 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
+  int _previousIndex = 0;
 
   void _onTabTapped(int index) {
+    if (index == _currentIndex) return;
     setState(() {
+      if (_currentIndex != 2) {
+        _previousIndex = _currentIndex;
+      }
       _currentIndex = index;
     });
-  }
-
-  void _showNotificationSheet(BuildContext context, PosProvider pos) {
-    StockAlertBottomSheet.show(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final pos = Provider.of<PosProvider>(context);
-    final alertCount = pos.criticalStockProducts.length;
+    final cartCount = pos.cartTotalQuantity;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(64),
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.surface.withOpacity(0.95),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 1),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  // Logo Warung Madura
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFFBAE6FD),
-                      border: Border.all(color: AppColors.primary, width: 2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.08),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Image.asset(
-                      'assets/images/logo_warung.jpg',
-                      fit: BoxFit.cover,
-                      alignment: Alignment.center,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: AppColors.primary,
-                        child: const Icon(Icons.store, color: Colors.white, size: 20),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  // Store title & subtitle
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          pos.storeProfile.name,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.onSurface,
-                            height: 1.1,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          pos.storeProfile.slogan,
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            color: AppColors.onSurfaceVariant,
-                            height: 1.1,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Notification bell with badge
-                  Stack(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.notifications_outlined, color: AppColors.onSurfaceVariant, size: 22),
-                        onPressed: () => _showNotificationSheet(context, pos),
-                      ),
-                      if (alertCount > 0)
-                        Positioned(
-                          right: 8,
-                          top: 8,
-                          child: Container(
-                            width: 16,
-                            height: 16,
-                            decoration: const BoxDecoration(
-                              color: AppColors.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '$alertCount',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  // Tombol Profil Kasir (Rapi, Berwarna Merah Khas Warung Madura)
-                  InkWell(
-                    onTap: widget.onProfileTap,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      margin: const EdgeInsets.only(left: 6),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFFB12841), width: 1.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.25),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: widget.userPhotoUrl != null && widget.userPhotoUrl!.isNotEmpty
-                          ? Image.network(
-                              widget.userPhotoUrl!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => const Icon(
-                                Icons.person,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                            )
-                          : const Icon(
-                              Icons.person,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          KasirScreen(onTabChange: _onTabTapped),
-          const StokScreen(),
-          const LaporanScreen(),
-          const PengaturanScreen(),
+          BerandaScreen(
+            onNavigateTab: _onTabTapped,
+            onSelectCategory: (catName) {
+              pos.setCategory(catName);
+              _onTabTapped(1);
+            },
+          ),
+          KategoriScreen(
+            onBackToHome: () => _onTabTapped(0),
+            onOpenCart: () => _onTabTapped(3),
+          ),
+          ScanBarcodeScreen(
+            isActive: _currentIndex == 2,
+            onBack: () => _onTabTapped(_previousIndex == 2 ? 0 : _previousIndex),
+          ),
+          KeranjangScreen(
+            onBackToHome: () => _onTabTapped(0),
+            onOpenScan: () => _onTabTapped(2),
+          ),
+          AkunScreen(
+            userName: widget.userName,
+            userEmail: widget.userEmail,
+            userPhotoUrl: widget.userPhotoUrl,
+          ),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surfaceContainerLowest.withOpacity(0.96),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.06),
-              blurRadius: 16,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+      bottomNavigationBar: _buildBottomNav(context, cartCount),
+    );
+  }
+
+  Widget _buildBottomNav(BuildContext context, int cartCount) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+
+    return Container(
+      height: 64 + bottomInset,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, -3),
+          ),
+        ],
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          Row(
             children: [
-              _buildNavButton(
+              _buildNavItem(
                 index: 0,
-                icon: Icons.point_of_sale,
-                label: 'Kasir',
+                icon: Icons.home_outlined,
+                activeIcon: Icons.home_rounded,
+                label: 'Beranda',
               ),
-              _buildNavButton(
+              _buildNavItem(
                 index: 1,
-                icon: Icons.inventory_2_outlined,
-                label: 'Stok',
-                badgeCount: alertCount > 0 ? alertCount : null,
+                icon: Icons.grid_view_outlined,
+                activeIcon: Icons.grid_view_rounded,
+                label: 'Kategori',
               ),
-              _buildNavButton(
-                index: 2,
-                icon: Icons.bar_chart,
-                label: 'Laporan',
+              // Center slot spacer for protruding Scan button
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => _onTabTapped(2),
+                  behavior: HitTestBehavior.opaque,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      const SizedBox(height: 36),
+                      Text(
+                        'Scan',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: _currentIndex == 2 ? FontWeight.bold : FontWeight.w500,
+                          color: _currentIndex == 2
+                              ? AppColors.maduraRed
+                              : const Color(0xFF64748B),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                  ),
+                ),
               ),
-              _buildNavButton(
+              _buildNavItem(
                 index: 3,
-                icon: Icons.settings,
-                label: 'Pengaturan',
+                icon: Icons.shopping_cart_outlined,
+                activeIcon: Icons.shopping_cart_rounded,
+                label: 'Keranjang',
+                badgeCount: cartCount,
+              ),
+              _buildNavItem(
+                index: 4,
+                icon: Icons.person_outline_rounded,
+                activeIcon: Icons.person_rounded,
+                label: 'Akun',
               ),
             ],
           ),
-        ),
+
+          // Protruding Red Circular Scan Button (matching Reference 1 & 2)
+          Positioned(
+            top: -18,
+            child: GestureDetector(
+              onTap: () => _onTabTapped(2),
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [AppColors.maduraRed, AppColors.maduraRedDark],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                  border: Border.all(color: Colors.white, width: 3.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.maduraRed.withValues(alpha: 0.35),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.qr_code_scanner_rounded,
+                  color: Colors.white,
+                  size: 27,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildNavButton({
+  Widget _buildNavItem({
     required int index,
     required IconData icon,
+    required IconData activeIcon,
     required String label,
-    int? badgeCount,
+    int badgeCount = 0,
   }) {
     final isSelected = _currentIndex == index;
+    final color = isSelected ? AppColors.maduraRed : const Color(0xFF64748B);
 
-    return GestureDetector(
-      onTap: () => _onTabTapped(index),
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: EdgeInsets.symmetric(
-          horizontal: isSelected ? 16 : 10,
-          vertical: 6,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: AppColors.primaryContainer.withOpacity(0.25),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => _onTabTapped(index),
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Stack(
               clipBehavior: Clip.none,
               children: [
                 Icon(
-                  icon,
-                  size: 20,
-                  color: isSelected ? Colors.white : AppColors.onSurfaceVariant,
+                  isSelected ? activeIcon : icon,
+                  color: color,
+                  size: 23,
                 ),
-                if (badgeCount != null && badgeCount > 0)
+                if (badgeCount > 0)
                   Positioned(
                     top: -4,
-                    right: -4,
+                    right: -8,
                     child: Container(
-                      width: 14,
-                      height: 14,
-                      decoration: const BoxDecoration(
-                        color: AppColors.error,
-                        shape: BoxShape.circle,
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: AppColors.maduraRed,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.white, width: 1.2),
                       ),
-                      alignment: Alignment.center,
                       child: Text(
-                        '$badgeCount',
+                        badgeCount > 99 ? '99+' : '$badgeCount',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 8.5,
@@ -314,21 +241,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   ),
               ],
             ),
-            if (isSelected) ...[
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                color: color,
               ),
-            ],
+            ),
           ],
         ),
       ),
     );
   }
 }
-

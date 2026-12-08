@@ -22,16 +22,16 @@ class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
 
   Future<void> _loadUserInfo() async {
     final auth = AuthService();
-    final localUser = await auth.getLocalUser();
+    final profile = auth.getCurrentUserProfile();
     final firebaseUser = auth.currentUser;
 
     if (mounted) {
       setState(() {
         _userData = {
-          'uid': firebaseUser?.uid ?? localUser['uid'] ?? '',
-          'name': firebaseUser?.displayName ?? localUser['name'] ?? 'Kasir Cak Arip',
-          'email': firebaseUser?.email ?? localUser['email'] ?? 'kasir@tokomadura.com',
-          'photo': firebaseUser?.photoURL ?? localUser['photo'],
+          'uid': firebaseUser?.uid ?? profile['uid'] ?? '',
+          'name': profile['nama'] ?? firebaseUser?.displayName ?? 'Kasir Cak Arip',
+          'email': firebaseUser?.email ?? profile['email'] ?? 'kasir@tokomadura.com',
+          'photo': profile['fotoProfil'] ?? firebaseUser?.photoURL,
         };
       });
     }
@@ -57,7 +57,17 @@ class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
                     ? NetworkImage(_userData['photo']!)
                     : null,
                 child: _userData['photo'] == null || _userData['photo']!.isEmpty
-                    ? const Icon(Icons.person, size: 40, color: Colors.white)
+                    ? Text(
+                        (_userData['name'] != null && _userData['name']!.trim().isNotEmpty)
+                            ? _userData['name']!.trim().substring(0, 1).toUpperCase()
+                            : 'D',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          height: 1.0,
+                        ),
+                      )
                     : null,
               ),
               const SizedBox(height: 14),
@@ -136,10 +146,11 @@ class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Hosts the main POS navigation screens (Kasir, Stok, Laporan, Pengaturan)
     return MainNavigationScreen(
       onProfileTap: _showUserAccountSheet,
       userPhotoUrl: _userData['photo'],
+      userName: _userData['name'],
+      userEmail: _userData['email'],
     );
   }
 }

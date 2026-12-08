@@ -208,24 +208,186 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
                 child: const Icon(Icons.tune, color: AppColors.primary, size: 20),
               ),
               const SizedBox(width: 10),
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Pengaturan & Perangkat',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.onSurface),
-                  ),
-                  Text(
-                    'Kelola profil warung, cetak struk, dan koneksi printer',
-                    style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
-                  ),
-                ],
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pengaturan & Perangkat',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.onSurface),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      'Kelola profil warung, cetak struk, dan koneksi printer',
+                      style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
           const SizedBox(height: 16),
 
-          // Section 1: Hardware Kasir (Bluetooth Thermal)
+          // ==========================================
+          // 1. PROFIL WARUNG (INFORMASI STRUK)
+          // ==========================================
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Expanded(
+                child: Row(
+                  children: [
+                    Icon(Icons.storefront, size: 16, color: AppColors.primary),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'PROFIL WARUNG',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.8,
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => setState(() => _showMiniReceiptPreview = !_showMiniReceiptPreview),
+                icon: Icon(_showMiniReceiptPreview ? Icons.visibility_off : Icons.visibility, size: 14, color: AppColors.primary),
+                label: Text(_showMiniReceiptPreview ? 'Tutup Mini Nota' : 'Lihat Mini Nota', style: const TextStyle(fontSize: 11, color: AppColors.primary)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Collapsible Live Mini Receipt Preview
+          if (_showMiniReceiptPreview) ...[
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: ThermalReceiptWidget(
+                storeProfile: StoreProfile(
+                  name: _nameCtrl.text,
+                  slogan: _sloganCtrl.text,
+                  address: _addressCtrl.text,
+                  phone: _phoneCtrl.text,
+                  cashierName: _cashierCtrl.text,
+                  footerMessage: _footerCtrl.text,
+                ),
+                previewItems: pos.cart.isNotEmpty ? pos.cart : null,
+                previewTotal: pos.cart.isNotEmpty ? pos.cartTotalAmount : 87000,
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+
+          // Profile Form Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 6),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _nameCtrl,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Nama Warung / Toko *',
+                    prefixIcon: Icon(Icons.store, size: 18),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _sloganCtrl,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Slogan / Tagline *',
+                    prefixIcon: Icon(Icons.short_text, size: 18),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _addressCtrl,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Alamat Fisik Toko *',
+                    prefixIcon: Icon(Icons.place_outlined, size: 18),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _phoneCtrl,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'No. Kontak / WA *',
+                          prefixIcon: Icon(Icons.phone_outlined, size: 18),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _cashierCtrl,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Kasir Bertugas *',
+                          prefixIcon: Icon(Icons.badge_outlined, size: 18),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _footerCtrl,
+                  onChanged: (_) => setState(() {}),
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Pesan Penutup Nota Struk *',
+                    prefixIcon: Icon(Icons.message_outlined, size: 18),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: _saveProfile,
+                  icon: const Icon(Icons.save),
+                  label: const Text('Simpan Perubahan Identitas Warung'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // ==========================================
+          // 2. HARDWARE KASIR (PRINTER POS-58 & AUTO CETAK)
+          // ==========================================
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -301,9 +463,13 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
                         children: [
                           Row(
                             children: [
-                              Text(
-                                printer.deviceName,
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                              Flexible(
+                                child: Text(
+                                  printer.deviceName,
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                               const SizedBox(width: 6),
                               Container(
@@ -357,13 +523,21 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Auto Cetak Struk', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                          Text('Langsung cetak nota setelah pembayaran tuntas', style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant)),
-                        ],
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Auto Cetak Struk', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                            Text(
+                              'Langsung cetak nota setelah pembayaran tuntas',
+                              style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Switch(
                         value: printer.autoPrint,
                         activeColor: AppColors.primary,
@@ -527,155 +701,8 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 20),
-
-          // Section 2: Identitas Usaha & Struk Kasir
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.storefront, size: 16, color: AppColors.primary),
-                  SizedBox(width: 6),
-                  Text(
-                    'INFORMASI WARUNG DI STRUK',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.8,
-                      color: AppColors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              TextButton.icon(
-                onPressed: () => setState(() => _showMiniReceiptPreview = !_showMiniReceiptPreview),
-                icon: Icon(_showMiniReceiptPreview ? Icons.visibility_off : Icons.visibility, size: 14, color: AppColors.primary),
-                label: Text(_showMiniReceiptPreview ? 'Tutup Mini Nota' : 'Lihat Mini Nota', style: const TextStyle(fontSize: 11, color: AppColors.primary)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          // Collapsible Live Mini Receipt Preview
-          if (_showMiniReceiptPreview) ...[
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: ThermalReceiptWidget(
-                storeProfile: StoreProfile(
-                  name: _nameCtrl.text,
-                  slogan: _sloganCtrl.text,
-                  address: _addressCtrl.text,
-                  phone: _phoneCtrl.text,
-                  cashierName: _cashierCtrl.text,
-                  footerMessage: _footerCtrl.text,
-                ),
-                previewItems: pos.cart.isNotEmpty ? pos.cart : null,
-                previewTotal: pos.cart.isNotEmpty ? pos.cartTotalAmount : 87000,
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-
-          // Dynamic Profile Form Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 6),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: _nameCtrl,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Nama Warung / Toko *',
-                    prefixIcon: Icon(Icons.store, size: 18),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _sloganCtrl,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Slogan / Tagline *',
-                    prefixIcon: Icon(Icons.short_text, size: 18),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _addressCtrl,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Alamat Fisik Toko *',
-                    prefixIcon: Icon(Icons.place_outlined, size: 18),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _phoneCtrl,
-                        onChanged: (_) => setState(() {}),
-                        decoration: const InputDecoration(
-                          labelText: 'No. Kontak / WA *',
-                          prefixIcon: Icon(Icons.phone_outlined, size: 18),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _cashierCtrl,
-                        onChanged: (_) => setState(() {}),
-                        decoration: const InputDecoration(
-                          labelText: 'Kasir Bertugas *',
-                          prefixIcon: Icon(Icons.badge_outlined, size: 18),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _footerCtrl,
-                  onChanged: (_) => setState(() {}),
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Pesan Penutup Nota Struk *',
-                    prefixIcon: Icon(Icons.message_outlined, size: 18),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  onPressed: _saveProfile,
-                  icon: const Icon(Icons.save),
-                  label: const Text('Simpan Perubahan Identitas Warung'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
   }
 }
-

@@ -7,7 +7,7 @@ class StoreProfile {
   String footerMessage;
 
   StoreProfile({
-    this.name = 'WARUNG CAK ARIP',
+    this.name = 'WARUNG MADURA CAK ARIP',
     this.slogan = 'Standby 24 Jam • Sistem Kasir & Stok',
     this.address = 'Jl. Raya Madura No. 18, Jakarta Timur',
     this.phone = '0812-3456-7890',
@@ -25,7 +25,7 @@ class StoreProfile {
   };
 
   factory StoreProfile.fromJson(Map<String, dynamic> json) => StoreProfile(
-    name: json['name'] as String? ?? 'WARUNG CAK ARIP',
+    name: json['name'] as String? ?? 'WARUNG MADURA CAK ARIP',
     slogan: json['slogan'] as String? ?? 'Standby 24 Jam • Sistem Kasir & Stok',
     address: json['address'] as String? ?? 'Jl. Raya Madura No. 18, Jakarta Timur',
     phone: json['phone'] as String? ?? '0812-3456-7890',

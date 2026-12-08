@@ -2,9 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppColors {
-  // Brand Maroon
-  static const Color primary = Color(0xFF800024);
-  static const Color primaryContainer = Color(0xFFA31D38);
+  // Brand Red & Toko Madura Palette (matching Reference UI)
+  static const Color maduraRed = Color(0xFFE53935);
+  static const Color maduraRedDark = Color(0xFFC62828);
+  static const Color maduraRedLight = Color(0xFFFFEBEE);
+  static const Color maduraYellow = Color(0xFFFFC107);
+  static const Color maduraYellowBright = Color(0xFFFFEA00);
+  static const Color maduraCream = Color(0xFFFFF5D6);
+  static const Color maduraPeach = Color(0xFFFFF3E0);
+  static const Color maduraSoftPink = Color(0xFFFFF4F5);
+
+  // Brand Maroon / Red Primary
+  static const Color primary = Color(0xFFE53935);
+  static const Color primaryContainer = Color(0xFFC62828);
   static const Color onPrimary = Color(0xFFFFFFFF);
   static const Color primaryFixed = Color(0xFFFFDADB);
   static const Color primaryFixedDim = Color(0xFFFFB2B7);
@@ -63,11 +73,73 @@ class AppColors {
 
 class AppTheme {
   static ThemeData get lightTheme {
-    final fontFam = GoogleFonts.plusJakartaSans().fontFamily;
+    final poppinsRegular = GoogleFonts.poppins(fontWeight: FontWeight.w400).fontFamily;
+    final poppinsMedium = GoogleFonts.poppins(fontWeight: FontWeight.w500).fontFamily;
+    final poppinsSemiBold = GoogleFonts.poppins(fontWeight: FontWeight.w600).fontFamily;
+    final poppinsBold = GoogleFonts.poppins(fontWeight: FontWeight.w700).fontFamily;
+
+    final baseTextTheme = TextTheme(
+      headlineLarge: TextStyle(
+        fontFamily: poppinsBold,
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
+        color: AppColors.onSurface,
+        letterSpacing: -0.4,
+      ),
+      headlineMedium: TextStyle(
+        fontFamily: poppinsBold,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        color: AppColors.onSurface,
+        letterSpacing: -0.2,
+      ),
+      headlineSmall: TextStyle(
+        fontFamily: poppinsBold,
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        color: AppColors.onSurface,
+      ),
+      titleMedium: TextStyle(
+        fontFamily: poppinsSemiBold,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: AppColors.onSurface,
+      ),
+      bodyLarge: TextStyle(
+        fontFamily: poppinsMedium,
+        fontSize: 15,
+        fontWeight: FontWeight.w500,
+        color: AppColors.onSurface,
+      ),
+      bodyMedium: TextStyle(
+        fontFamily: poppinsRegular,
+        fontSize: 13,
+        fontWeight: FontWeight.w400,
+        color: AppColors.onSurface,
+      ),
+      bodySmall: TextStyle(
+        fontFamily: poppinsRegular,
+        fontSize: 12,
+        fontWeight: FontWeight.w400,
+        color: AppColors.onSurfaceVariant,
+      ),
+      labelMedium: TextStyle(
+        fontFamily: poppinsMedium,
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: AppColors.onSurface,
+      ),
+      labelSmall: TextStyle(
+        fontFamily: poppinsRegular,
+        fontSize: 11,
+        fontWeight: FontWeight.w400,
+        color: AppColors.onSurfaceVariant,
+      ),
+    );
 
     return ThemeData(
       useMaterial3: true,
-      fontFamily: fontFam,
+      fontFamily: poppinsRegular,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: const ColorScheme(
         brightness: Brightness.light,
@@ -89,64 +161,8 @@ class AppTheme {
         outline: AppColors.outline,
         outlineVariant: AppColors.outlineVariant,
       ),
-      textTheme: TextTheme(
-        headlineLarge: TextStyle(
-          fontFamily: fontFam,
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          color: AppColors.onSurface,
-          letterSpacing: -0.5,
-        ),
-        headlineMedium: TextStyle(
-          fontFamily: fontFam,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: AppColors.onSurface,
-          letterSpacing: -0.3,
-        ),
-        headlineSmall: TextStyle(
-          fontFamily: fontFam,
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-          color: AppColors.onSurface,
-        ),
-        titleMedium: TextStyle(
-          fontFamily: fontFam,
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: AppColors.onSurface,
-        ),
-        bodyLarge: TextStyle(
-          fontFamily: fontFam,
-          fontSize: 15,
-          fontWeight: FontWeight.w500,
-          color: AppColors.onSurface,
-        ),
-        bodyMedium: TextStyle(
-          fontFamily: fontFam,
-          fontSize: 13,
-          fontWeight: FontWeight.w400,
-          color: AppColors.onSurface,
-        ),
-        bodySmall: TextStyle(
-          fontFamily: fontFam,
-          fontSize: 12,
-          fontWeight: FontWeight.w400,
-          color: AppColors.onSurfaceVariant,
-        ),
-        labelMedium: TextStyle(
-          fontFamily: fontFam,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: AppColors.onSurface,
-        ),
-        labelSmall: TextStyle(
-          fontFamily: fontFam,
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: AppColors.onSurfaceVariant,
-        ),
-      ),
+      textTheme: baseTextTheme,
+      primaryTextTheme: baseTextTheme,
       cardTheme: const CardThemeData(
         color: AppColors.surfaceContainerLowest,
         elevation: 0,

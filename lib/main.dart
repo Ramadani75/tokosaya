@@ -1,9 +1,11 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'firebase_options.dart';
 import 'providers/pos_provider.dart';
-import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/responsive_frame.dart';
 import 'screens/auth/login_screen.dart';
@@ -12,14 +14,33 @@ import 'screens/home/home_catalog_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Safe Firebase Initialization
+  // Safe Firebase Initialization with DefaultFirebaseOptions for Web & Mobile
   try {
-    await Firebase.initializeApp();
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } on FirebaseException catch (e) {
+    if (e.code != 'duplicate-app') {
+      debugPrint('Firebase initialization notice: $e');
+    }
   } catch (e) {
     debugPrint('Firebase initialization notice: $e');
   }
 
   runApp(const WarungMaduraApp());
+}
+
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.unknown,
+  };
 }
 
 class WarungMaduraApp extends StatelessWidget {
@@ -32,9 +53,10 @@ class WarungMaduraApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => PosProvider()),
       ],
       child: MaterialApp(
-        title: 'Warung Cak Arip - POS Toko Madura',
+        title: 'Warung Madura Cak Arip - POS Toko Madura',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
+        scrollBehavior: const AppScrollBehavior(),
         localizationsDelegates: const [
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
@@ -50,26 +72,13 @@ class WarungMaduraApp extends StatelessWidget {
   }
 }
 
-class AuthWrapper extends StatefulWidget {
+class AuthWrapper extends StatelessWidget {
   const AuthWrapper({super.key});
 
   @override
-  State<AuthWrapper> createState() => _AuthWrapperState();
-}
-
-class _AuthWrapperState extends State<AuthWrapper> {
-  late Future<bool> _authCheckFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _authCheckFuture = AuthService().isLoggedIn();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return FutureBuilder<bool>(
-      future: _authCheckFuture,
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
@@ -80,10 +89,10 @@ class _AuthWrapperState extends State<AuthWrapper> {
           );
         }
 
-        final bool isLoggedIn = snapshot.data ?? false;
+        final User? user = snapshot.data;
 
         return ResponsiveFrame(
-          child: isLoggedIn ? const HomeCatalogScreen() : const LoginScreen(),
+          child: user != null ? const HomeCatalogScreen() : const LoginScreen(),
         );
       },
     );

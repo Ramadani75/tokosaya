@@ -46,6 +46,12 @@ dependencies:
   firebase_auth: ^7.0.1
   google_sign_in: 6.2.2
   cloud_firestore: ^7.1.0
+  mobile_scanner: ^7.5.0
+  camera: ^0.12.2
+  camera_windows: ^0.3.1
+  flutter_zxing: ^3.1.1
+  http: ^1.6.0
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:

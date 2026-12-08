@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/product.dart';
@@ -31,6 +32,10 @@ class PosProvider extends ChangeNotifier {
   // Analytics filter
   String _analyticsTimeFilter = 'Hari Ini'; // 'Hari Ini', '7 Hari', 'Bulan Ini', 'Semua'
 
+  // Favorites & Voucher UI state
+  final Set<String> _favoriteIds = {};
+  String? _activeVoucherCode;
+
   PosProvider() {
     _initData();
   }
@@ -41,6 +46,11 @@ class PosProvider extends ChangeNotifier {
   List<PosTransaction> get transactions => _transactions;
   String get selectedCategory => _selectedCategory;
   String get searchQuery => _searchQuery;
+  Set<String> get favoriteIds => _favoriteIds;
+  List<Product> get favoriteProducts =>
+      _products.where((p) => _favoriteIds.contains(p.id)).toList();
+  bool isFavorite(String productId) => _favoriteIds.contains(productId);
+  String? get activeVoucherCode => _activeVoucherCode;
   String get selectedPaymentMethod => _selectedPaymentMethod;
   double get cashPaid => _cashPaid;
   bool get includePlastic => _includePlastic;
@@ -60,35 +70,80 @@ class PosProvider extends ChangeNotifier {
     'Kebutuhan Umum',
   ];
 
+  // Helper pencocokan kategori yang fleksibel
+  bool _matchCategory(String productCat, String selectedCat) {
+    if (selectedCat == 'Semua') return true;
+    final pCat = productCat.toLowerCase().trim();
+    final sCat = selectedCat.toLowerCase().trim();
+    if (pCat == sCat) return true;
+    if (sCat.contains('&')) {
+      final parts = sCat.split('&').map((e) => e.trim()).toList();
+      return parts.any((part) => pCat.contains(part) || part.contains(pCat));
+    }
+    return pCat.contains(sCat) || sCat.contains(pCat);
+  }
+
   // Filtered Products
   List<Product> get filteredProducts {
     final q = _searchQuery.toLowerCase().trim();
-    return _products.where((p) {
-      final matchesQuery = q.isEmpty ||
-          p.name.toLowerCase().contains(q) ||
+    final qNoSpaces = q.replaceAll(RegExp(r'\s+'), '');
+    final qDigits = q.replaceAll(RegExp(r'\D'), '');
+    final qTrimZero = qDigits.replaceFirst(RegExp(r'^0+'), '');
+
+    bool matchProduct(Product p) {
+      if (q.isEmpty) return true;
+
+      // 1. Direct contains check
+      if (p.name.toLowerCase().contains(q) ||
           p.category.toLowerCase().contains(q) ||
           p.barcode.toLowerCase().contains(q) ||
-          p.supplier.toLowerCase().contains(q);
+          p.supplier.toLowerCase().contains(q) ||
+          p.id.toLowerCase().contains(q)) {
+        return true;
+      }
 
-      if (!matchesQuery) return false;
+      // 2. Spaces/dashes tolerance
+      if (qNoSpaces.isNotEmpty) {
+        final pbClean = p.barcode.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+        if (pbClean.contains(qNoSpaces) || qNoSpaces.contains(pbClean)) {
+          return true;
+        }
+      }
+
+      // 3. Numeric barcode matching with leading zero tolerance
+      if (qDigits.isNotEmpty) {
+        final pbDigits = p.barcode.replaceAll(RegExp(r'\D'), '');
+        if (pbDigits.isNotEmpty) {
+          if (pbDigits == qDigits || pbDigits.contains(qDigits) || qDigits.contains(pbDigits)) {
+            return true;
+          }
+          final pbTrimZero = pbDigits.replaceFirst(RegExp(r'^0+'), '');
+          if (qTrimZero.isNotEmpty &&
+              (pbTrimZero == qTrimZero || pbTrimZero.contains(qTrimZero) || qTrimZero.contains(pbTrimZero))) {
+            return true;
+          }
+        }
+      }
+
+      return false;
+    }
+
+    return _products.where((p) {
+      if (!matchProduct(p)) return false;
 
       if (_selectedCategory == 'Semua') return true;
 
-      // If search query is empty, strictly filter by selected category
+      // If search query is empty, filter by selected category
       if (q.isEmpty) {
-        return p.category == _selectedCategory;
+        return _matchCategory(p.category, _selectedCategory);
       }
 
       // If searching with text, check if selected category has matching products
       final hasMatchInSelected = _products.any((item) =>
-          item.category == _selectedCategory &&
-          (item.name.toLowerCase().contains(q) ||
-              item.category.toLowerCase().contains(q) ||
-              item.barcode.toLowerCase().contains(q) ||
-              item.supplier.toLowerCase().contains(q)));
+          _matchCategory(item.category, _selectedCategory) && matchProduct(item));
 
       if (hasMatchInSelected) {
-        return p.category == _selectedCategory;
+        return _matchCategory(p.category, _selectedCategory);
       }
 
       // If no matching product in selected category, display results across all categories
@@ -118,7 +173,7 @@ class PosProvider extends ChangeNotifier {
   double get changeAmount =>
       _selectedPaymentMethod == 'Tunai' ? (_cashPaid - cartTotalAmount) : 0.0;
 
-  // Initialization & Defaults
+  // Inisialisasi & Load Data Realtime Langsung dari Cloud Firestore
   Future<void> _initData() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -138,522 +193,72 @@ class PosProvider extends ChangeNotifier {
       } catch (_) {}
     }
 
-    // 3. Load Products
+    // 3. Load Offline Cache Products (jika ada untuk startup cepat)
     final productsStr = prefs.getString('products_data');
     if (productsStr != null) {
       try {
         final List<dynamic> list = jsonDecode(productsStr);
         _products = list.map((e) => Product.fromJson(e)).toList();
-        _ensureSampleCriticalProducts();
-        _syncDefaultProducts();
       } catch (_) {
-        _loadDefaultProducts();
+        _products = [];
       }
-    } else {
-      _loadDefaultProducts();
     }
 
-    // 4. Load Transactions
+    // 4. Load Offline Cache Transactions
     final trxStr = prefs.getString('transactions_data');
     if (trxStr != null) {
       try {
         final List<dynamic> list = jsonDecode(trxStr);
         _transactions = list.map((e) => PosTransaction.fromJson(e)).toList();
       } catch (_) {
-        _loadDefaultTransactions();
+        _transactions = [];
       }
-    } else {
-      _loadDefaultTransactions();
+    }
+
+    // 4.5. Load Favorites
+    final favList = prefs.getStringList('favorite_product_ids');
+    if (favList != null) {
+      _favoriteIds.addAll(favList);
     }
 
     notifyListeners();
-  }
 
-  void _syncDefaultProducts() {
-    bool changed = false;
-    for (int i = 0; i < _products.length; i++) {
-      final p = _products[i];
-      final lowerName = p.name.toLowerCase();
+    // 5. WAJIB Realtime Listener Koleksi 'products' di Firebase Firestore TANPA FILTER
+    FirebaseFirestore.instance.collection('products').snapshots().listen(
+      (snapshot) {
+        final docs = snapshot.docs;
+        print('Jumlah produk dari Firebase: ${docs.length}');
+        _products = docs.map((doc) {
+          final data = doc.data();
+          return Product.fromFirestore(data, doc.id);
+        }).toList();
+        _saveProducts();
+        notifyListeners();
+      },
+      onError: (error) {
+        debugPrint('Firestore collection products realtime error: $error');
+      },
+    );
 
-      // 1. Teh Pucuk Harum -> Image assets/images/teh_pucuk.webp, Category Minuman Dingin
-      if (lowerName.contains('teh pucuk')) {
-        if (p.imageUrl != 'assets/images/teh_pucuk.webp' || p.category != 'Minuman Dingin') {
-          _products[i] = p.copyWith(
-            imageUrl: 'assets/images/teh_pucuk.webp',
-            category: 'Minuman Dingin',
-          );
-          changed = true;
-        }
-      }
-      // 2. Le Minerale -> Image assets/images/le_minerale.jpg, Category Minuman Dingin
-      else if (lowerName.contains('le minerale')) {
-        if (p.imageUrl != 'assets/images/le_minerale.jpg' || p.category != 'Minuman Dingin') {
-          _products[i] = p.copyWith(
-            imageUrl: 'assets/images/le_minerale.jpg',
-            category: 'Minuman Dingin',
-          );
-          changed = true;
-        }
-      }
-      // 3. Minyak Bimoli -> Image assets/images/minyak_bimoli.jpg, Category Sembako & Beras
-      else if (lowerName.contains('bimoli')) {
-        if (p.imageUrl != 'assets/images/minyak_bimoli.jpg' || p.category != 'Sembako & Beras') {
-          _products[i] = p.copyWith(
-            imageUrl: 'assets/images/minyak_bimoli.jpg',
-            category: 'Sembako & Beras',
-          );
-          changed = true;
-        }
-      }
-      // 4. Indomie -> Move from Sembako to Rokok & Snack (keep Sembako strictly sembako & beras)
-      else if (lowerName.contains('indomie')) {
-        if (p.category == 'Sembako & Beras') {
-          _products[i] = p.copyWith(category: 'Rokok & Snack');
-          changed = true;
-        }
-      }
-      // 5. Kopi Kapal Api -> Category Minuman Dingin
-      else if (lowerName.contains('kapal api')) {
-        if (p.category != 'Minuman Dingin') {
-          _products[i] = p.copyWith(category: 'Minuman Dingin');
-          changed = true;
-        }
-      }
-      // 6. Bensin Pertalite -> Category Kebutuhan Umum
-      else if (lowerName.contains('pertalite') || lowerName.contains('bensin')) {
-        if (p.category != 'Kebutuhan Umum') {
-          _products[i] = p.copyWith(category: 'Kebutuhan Umum');
-          changed = true;
-        }
-      }
-    }
-
-    // Ensure essential Bumbu & Dapur exist
-    if (!_products.any((p) => p.name.contains('Kecap Manis Bango'))) {
-      _products.add(
-        Product(
-          id: '006021',
-          name: 'Kecap Manis Bango 520ml',
-          barcode: '8996006021',
-          category: 'Bumbu & Dapur',
-          unit: 'pouch',
-          costPrice: 22000,
-          sellPrice: 25000,
-          stock: 12,
-          minStockAlert: 5,
-          imageUrl: '',
-          supplier: 'Unilever Indonesia',
-        ),
-      );
-      changed = true;
-    }
-    if (!_products.any((p) => p.name.contains('Royco'))) {
-      _products.add(
-        Product(
-          id: '006022',
-          name: 'Royco Pelezat Rasa Sapi 100g',
-          barcode: '8996006022',
-          category: 'Bumbu & Dapur',
-          unit: 'bks',
-          costPrice: 4500,
-          sellPrice: 5500,
-          stock: 22,
-          minStockAlert: 5,
-          imageUrl: '',
-          supplier: 'Unilever Indonesia',
-        ),
-      );
-      changed = true;
-    }
-    if (!_products.any((p) => p.name.contains('Garam Dapur Cap Kapal'))) {
-      _products.add(
-        Product(
-          id: '006020',
-          name: 'Garam Dapur Cap Kapal 250g',
-          barcode: '8996006020',
-          category: 'Bumbu & Dapur',
-          unit: 'bks',
-          costPrice: 2000,
-          sellPrice: 3000,
-          stock: 28,
-          minStockAlert: 5,
-          imageUrl: '',
-          supplier: 'Garamindo Utama',
-        ),
-      );
-      changed = true;
-    }
-
-    // Ensure essential Sembako exists (Gula Pasir)
-    if (!_products.any((p) => p.name.contains('Gulaku') || p.name.contains('Gula Pasir'))) {
-      _products.add(
-        Product(
-          id: '001035',
-          name: 'Gula Pasir Gulaku 1kg',
-          barcode: '8991001035',
-          category: 'Sembako & Beras',
-          unit: 'kg',
-          costPrice: 15500,
-          sellPrice: 17500,
-          stock: 18,
-          minStockAlert: 5,
-          imageUrl: '',
-          supplier: 'Sugar Group Companies',
-        ),
-      );
-      changed = true;
-    }
-
-    if (changed) {
-      _saveProducts();
-    }
-  }
-
-  void _ensureSampleCriticalProducts() {
-    bool changed = false;
-    if (!_products.any((p) => p.name.contains('Bensin Pertalite'))) {
-      _products.insert(
-        0,
-        Product(
-          id: '007001',
-          name: 'Bensin Pertalite Botol 1L',
-          barcode: '8997001001',
-          category: 'Kebutuhan Umum',
-          unit: 'botol',
-          costPrice: 10000,
-          sellPrice: 12000,
-          stock: 2, // Critical alert!
-          minStockAlert: 5,
-          imageUrl: '',
-          supplier: 'Agen BBM Eceran',
-        ),
-      );
-      changed = true;
-    }
-    if (!_products.any((p) => p.name.contains('Telur Ayam Negeri'))) {
-      _products.insert(
-        1,
-        Product(
-          id: '007002',
-          name: 'Telur Ayam Negeri 1kg',
-          barcode: '8997001002',
-          category: 'Sembako & Beras',
-          unit: 'kg',
-          costPrice: 25000,
-          sellPrice: 28000,
-          stock: 3, // Critical alert!
-          minStockAlert: 5,
-          imageUrl: '',
-          supplier: 'Peternak Blitar',
-        ),
-      );
-      changed = true;
-    }
-    if (changed) {
-      _saveProducts();
-    }
-  }
-
-  void _loadDefaultProducts() {
-    _products = [
-      Product(
-        id: '007001',
-        name: 'Bensin Pertalite Botol 1L',
-        barcode: '8997001001',
-        category: 'Kebutuhan Umum',
-        unit: 'botol',
-        costPrice: 10000,
-        sellPrice: 12000,
-        stock: 2, // Critical alert!
-        minStockAlert: 5,
-        imageUrl: '',
-        supplier: 'Agen BBM Eceran',
-      ),
-      Product(
-        id: '007002',
-        name: 'Telur Ayam Negeri 1kg',
-        barcode: '8997001002',
-        category: 'Sembako & Beras',
-        unit: 'kg',
-        costPrice: 25000,
-        sellPrice: 28000,
-        stock: 3, // Critical alert!
-        minStockAlert: 5,
-        imageUrl: '',
-        supplier: 'Peternak Blitar',
-      ),
-      Product(
-        id: '001011',
-        name: 'Beras Ramos Wangi 5kg',
-        barcode: '8991001011',
-        category: 'Sembako & Beras',
-        unit: 'karung',
-        costPrice: 60000,
-        sellPrice: 68000,
-        stock: 2, // Critical alert!
-        minStockAlert: 5,
-        imageUrl:
-            'https://lh3.googleusercontent.com/aida-public/AB6AXuBRuZErQZsElhZ5HtVYLV_X3So2wxG_xhwG_Qa5zmIw7Ed0QXxEkZ4edxASXVWQ-d3bfO1wkY9ZfJS4KJYf5CXUqupvEKCTMbGI378wYusr9pd3fuXPyg6x0-pWzfagiR-EKI9JDNl8528NFzXXQO2X2QQucGIkM2G9UQfY6aBNb7KsQniLeYQgxhjVMvontRcE9F4djP6hyQjjhWDV8LEEiUE6yfhuGns3jNuG8c8',
-        supplier: 'Beras Subur Makmur',
-      ),
-      Product(
-        id: '001028',
-        name: 'Beras Setra Ramos 1kg',
-        barcode: '8991001028',
-        category: 'Sembako & Beras',
-        unit: 'kg',
-        costPrice: 12800,
-        sellPrice: 14500,
-        stock: 25,
-        minStockAlert: 5,
-        imageUrl:
-            'https://lh3.googleusercontent.com/aida-public/AB6AXuCisGrUH6sWBodj1AXT4XF-3E_MLTdfADhPgglwgipPxPumvqSIlHTGJjRz8cFYkMC47mL3VtCgn4C5vRP0bDr94sBT0vUPdlCyp8gKphbFQu3QvGwT_AtbWttdzAGWa7FHRvcivU0LZhEQ2MvRV8GMLTzEZuvw-pdWhUIeMQ6tURuNpRZo_jnuHg4_K-sJluR6F1ZjX1xaWy4gIuXY4yhXwonbv6sfp4EAGmxOFCQ',
-        supplier: 'Bulog Retail',
-      ),
-      Product(
-        id: '002011',
-        name: 'Minyak Goreng Bimoli 2L',
-        barcode: '8992002011',
-        category: 'Sembako & Beras',
-        unit: 'pouch',
-        costPrice: 32000,
-        sellPrice: 36000,
-        stock: 9,
-        minStockAlert: 5,
-        imageUrl: 'assets/images/minyak_bimoli.jpg',
-        supplier: 'Salim Ivomas Pratama',
-      ),
-      Product(
-        id: '001035',
-        name: 'Gula Pasir Gulaku 1kg',
-        barcode: '8991001035',
-        category: 'Sembako & Beras',
-        unit: 'kg',
-        costPrice: 15500,
-        sellPrice: 17500,
-        stock: 18,
-        minStockAlert: 5,
-        imageUrl: '',
-        supplier: 'Sugar Group Companies',
-      ),
-      Product(
-        id: '330014',
-        name: 'Chitato Sapi Panggang 68g',
-        barcode: '8993300140',
-        category: 'Rokok & Snack',
-        unit: 'bks',
-        costPrice: 9500,
-        sellPrice: 11500,
-        stock: 12,
-        minStockAlert: 5,
-        imageUrl:
-            'https://lh3.googleusercontent.com/aida-public/AB6AXuCDo04YPSIdFJrVxc-I2Fkk9nLhTVRRa4vYuw8r8HyLhZEY9LHAV3NNRS7jnYnNOt2trCfyIJh2OF5Sf2ga7UC8wQGq1o7Yvs3k10wiM7-sJd1za4KxfjhRjOlGzmOVrwhSpH9rQuqyW9GBfo5Ucy9OddJdj_UvwhF5R0Hhj0x5SEzx8mY8O1mj2TuEh75Pe070MP_6HNnKMSXhKw0tqMHXl-mJEKu6uIvDzXEJ1VA',
-        supplier: 'Indofood Sukses Makmur',
-      ),
-      Product(
-        id: '001022',
-        name: 'Djarum Super 12',
-        barcode: '8991001022',
-        category: 'Rokok & Snack',
-        unit: 'bungkus',
-        costPrice: 22500,
-        sellPrice: 24500,
-        stock: 14,
-        minStockAlert: 5,
-        imageUrl:
-            'https://lh3.googleusercontent.com/aida-public/AB6AXuA9uTrasiKZLgJJL8tZE61U5c87krPLPAZnP_Q2ut9jLrJaLO8j4LWVQxBmYTfy0pidiWBD6_mdefm7NYYwHAHO4tofgxv-EANi32oDLkQUv01wPWF_UH61szEJdaGhoEbCHju8flDg4Tjuoy9xmktTN6mFF8YOoTA1vIe3O1xjRuZYKEgFlcNKB8afLFcITscdQs4M7j7EMfqzC19He6HR5IYRh6swf_yxuxXjKaY',
-        supplier: 'PT Djarum Kudus',
-      ),
-      Product(
-        id: '005011',
-        name: 'Indomie Goreng Spesial',
-        barcode: '8995005011',
-        category: 'Rokok & Snack',
-        unit: 'bks',
-        costPrice: 2900,
-        sellPrice: 3500,
-        stock: 65,
-        minStockAlert: 20,
-        imageUrl:
-            'https://lh3.googleusercontent.com/aida-public/AB6AXuBRuZErQZsElhZ5HtVYLV_X3So2wxG_xhwG_Qa5zmIw7Ed0QXxEkZ4edxASXVWQ-d3bfO1wkY9ZfJS4KJYf5CXUqupvEKCTMbGI378wYusr9pd3fuXPyg6x0-pWzfagiR-EKI9JDNl8528NFzXXQO2X2QQucGIkM2G9UQfY6aBNb7KsQniLeYQgxhjVMvontRcE9F4djP6hyQjjhWDV8LEEiUE6yfhuGns3jNuG8c8',
-        supplier: 'Indofood Sukses Makmur',
-      ),
-      Product(
-        id: '004011',
-        name: 'Teh Pucuk Harum 350ml',
-        barcode: '8994004011',
-        category: 'Minuman Dingin',
-        unit: 'botol',
-        costPrice: 3100,
-        sellPrice: 4000,
-        stock: 36,
-        minStockAlert: 10,
-        imageUrl: 'assets/images/teh_pucuk.webp',
-        supplier: 'Mayora Beverages',
-      ),
-      Product(
-        id: '004012',
-        name: 'Le Minerale 600ml (Dingin)',
-        barcode: '8994004012',
-        category: 'Minuman Dingin',
-        unit: 'botol',
-        costPrice: 2600,
-        sellPrice: 3500,
-        stock: 48,
-        minStockAlert: 12,
-        imageUrl: 'assets/images/le_minerale.jpg',
-        supplier: 'Mayora Beverages',
-      ),
-      Product(
-        id: '006011',
-        name: 'Kopi Kapal Api Special Mix',
-        barcode: '8996006011',
-        category: 'Minuman Dingin',
-        unit: 'renceng',
-        costPrice: 11800,
-        sellPrice: 14000,
-        stock: 18,
-        minStockAlert: 5,
-        imageUrl:
-            'https://lh3.googleusercontent.com/aida-public/AB6AXuCHN4aT5DLEiqzP1qkJjxER2olYxxp1eF-VtMjoThvJBUpfZcKkVEnvmwsgv4FJJq4fE6CaRoF9UuB03Y74KpdXLCL22IqDDmW6Oy7pZj_FnU5gRMCmqiDcplpAkveihBtWNARIYyQTkkit8X2YpdGJIemyil_36zFkGT14_e6wliIv0c6fvyBAU_lD71_3_RbJ60VUCLVQKW81pddLpB8Q7ZJuibp6IyBmD7t6YHQ',
-        supplier: 'Santos Jaya Abadi',
-      ),
-      Product(
-        id: '006020',
-        name: 'Garam Dapur Cap Kapal 250g',
-        barcode: '8996006020',
-        category: 'Bumbu & Dapur',
-        unit: 'bks',
-        costPrice: 2000,
-        sellPrice: 3000,
-        stock: 28,
-        minStockAlert: 5,
-        imageUrl: '',
-        supplier: 'Garamindo Utama',
-      ),
-      Product(
-        id: '006021',
-        name: 'Kecap Manis Bango 520ml',
-        barcode: '8996006021',
-        category: 'Bumbu & Dapur',
-        unit: 'pouch',
-        costPrice: 22000,
-        sellPrice: 25000,
-        stock: 12,
-        minStockAlert: 5,
-        imageUrl: '',
-        supplier: 'Unilever Indonesia',
-      ),
-      Product(
-        id: '006022',
-        name: 'Royco Pelezat Rasa Sapi 100g',
-        barcode: '8996006022',
-        category: 'Bumbu & Dapur',
-        unit: 'bks',
-        costPrice: 4500,
-        sellPrice: 5500,
-        stock: 22,
-        minStockAlert: 5,
-        imageUrl: '',
-        supplier: 'Unilever Indonesia',
-      ),
-    ];
-    _saveProducts();
-  }
-
-  void _loadDefaultTransactions() {
-    final now = DateTime.now();
-    _transactions = [
-      PosTransaction(
-        id: 'TRX-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-0001',
-        invoiceNumber: 'TR-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-0001',
-        timestamp: now.subtract(const Duration(hours: 4)),
-        cashierName: 'Cak Arip',
-        items: [
-          CartItem(
-            product: _products.firstWhere((p) => p.id == '001028'),
-            quantity: 1,
-          ),
-          CartItem(
-            product: _products.firstWhere((p) => p.id == '330014'),
-            quantity: 2,
-          ),
-        ],
-        subtotal: 37500,
-        plasticFee: 500,
-        totalAmount: 38000,
-        paymentMethod: 'Tunai',
-        cashPaid: 50000,
-        changeAmount: 12000,
-        totalCost: 31800,
-      ),
-      PosTransaction(
-        id: 'TRX-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-0002',
-        invoiceNumber: 'TR-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-0002',
-        timestamp: now.subtract(const Duration(hours: 3, minutes: 15)),
-        cashierName: 'Cak Arip',
-        items: [
-          CartItem(
-            product: _products.firstWhere((p) => p.id == '001022'),
-            quantity: 2,
-          ),
-        ],
-        subtotal: 49000,
-        plasticFee: 0,
-        totalAmount: 49000,
-        paymentMethod: 'QRIS',
-        cashPaid: 49000,
-        changeAmount: 0,
-        totalCost: 45000,
-      ),
-      PosTransaction(
-        id: 'TRX-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-0003',
-        invoiceNumber: 'TR-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-0003',
-        timestamp: now.subtract(const Duration(hours: 1, minutes: 45)),
-        cashierName: 'Cak Arip',
-        items: [
-          CartItem(
-            product: _products.firstWhere((p) => p.id == '004011'),
-            quantity: 3,
-          ),
-          CartItem(
-            product: _products.firstWhere((p) => p.id == '005011'),
-            quantity: 4,
-          ),
-        ],
-        subtotal: 26000,
-        plasticFee: 500,
-        totalAmount: 26500,
-        paymentMethod: 'Tunai',
-        cashPaid: 30000,
-        changeAmount: 3500,
-        totalCost: 20900,
-      ),
-      PosTransaction(
-        id: 'TRX-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-0004',
-        invoiceNumber: 'TR-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}-0004',
-        timestamp: now.subtract(const Duration(minutes: 30)),
-        cashierName: 'Cak Arip',
-        items: [
-          CartItem(
-            product: _products.firstWhere((p) => p.id == '002011'),
-            quantity: 1,
-          ),
-          CartItem(
-            product: _products.firstWhere((p) => p.id == '006011'),
-            quantity: 1,
-          ),
-        ],
-        subtotal: 50000,
-        plasticFee: 500,
-        totalAmount: 50500,
-        paymentMethod: 'Transfer',
-        cashPaid: 50500,
-        changeAmount: 0,
-        totalCost: 43800,
-      ),
-    ];
-    _saveTransactions();
+    // 6. WAJIB Realtime Listener Koleksi 'transaksi' di Firebase Firestore
+    FirebaseFirestore.instance
+        .collection('transaksi')
+        .orderBy('timestamp', descending: true)
+        .snapshots()
+        .listen(
+      (snapshot) {
+        _transactions = snapshot.docs.map((doc) {
+          final data = doc.data();
+          data['id'] = doc.id;
+          return PosTransaction.fromJson(data);
+        }).toList();
+        _saveTransactions();
+        notifyListeners();
+      },
+      onError: (error) {
+        debugPrint('Firestore collection transaksi realtime error: $error');
+      },
+    );
   }
 
   // Persistence Helpers
@@ -694,22 +299,53 @@ class PosProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> toggleFavorite(String productId) async {
+    if (_favoriteIds.contains(productId)) {
+      _favoriteIds.remove(productId);
+    } else {
+      _favoriteIds.add(productId);
+    }
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('favorite_product_ids', _favoriteIds.toList());
+  }
+
+  void setActiveVoucherCode(String? code) {
+    _activeVoucherCode = code;
+    notifyListeners();
+  }
+
   // Cart Operations
   void addToCart(Product product) {
-    final index = _cart.indexWhere((item) => item.product.id == product.id);
-    if (index != -1) {
-      if (_cart[index].quantity < product.stock) {
-        _cart[index].quantity++;
+    final existingIndex = _cart.indexWhere((item) => item.product.id == product.id);
+
+    if (existingIndex != -1) {
+      if (_cart[existingIndex].quantity < product.stock) {
+        _cart[existingIndex].quantity++;
       }
     } else {
       if (product.stock > 0) {
         _cart.add(CartItem(product: product, quantity: 1));
       }
     }
-    // Update cash default if current cash is less than cart total
-    if (_cashPaid < cartTotalAmount) {
-      _cashPaid = _roundToNextDenom(cartTotalAmount);
+    notifyListeners();
+  }
+
+  void updateQuantity(String productId, int newQuantity) {
+    final index = _cart.indexWhere((item) => item.product.id == productId);
+    if (index != -1) {
+      if (newQuantity <= 0) {
+        _cart.removeAt(index);
+      } else {
+        final stock = _cart[index].product.stock;
+        _cart[index].quantity = newQuantity > stock ? stock : newQuantity;
+      }
+      notifyListeners();
     }
+  }
+
+  void removeFromCart(String productId) {
+    _cart.removeWhere((item) => item.product.id == productId);
     notifyListeners();
   }
 
@@ -725,32 +361,14 @@ class PosProvider extends ChangeNotifier {
     }
   }
 
-  void removeFromCart(String productId) {
-    _cart.removeWhere((item) => item.product.id == productId);
-    notifyListeners();
-  }
-
   void clearCart() {
     _cart.clear();
-    _cashPaid = 0;
     notifyListeners();
   }
 
-  void togglePlastic(bool? value) {
-    _includePlastic = value ?? true;
-    notifyListeners();
-  }
-
-  // Checkout Actions
+  // Checkout Operations
   void setPaymentMethod(String method) {
     _selectedPaymentMethod = method;
-    if (method != 'Tunai') {
-      _cashPaid = cartTotalAmount;
-    } else {
-      if (_cashPaid < cartTotalAmount) {
-        _cashPaid = _roundToNextDenom(cartTotalAmount);
-      }
-    }
     notifyListeners();
   }
 
@@ -764,7 +382,17 @@ class PosProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  double _roundToNextDenom(double amount) {
+  void setIncludePlastic(bool value) {
+    _includePlastic = value;
+    notifyListeners();
+  }
+
+  void togglePlastic(bool value) {
+    _includePlastic = value;
+    notifyListeners();
+  }
+
+  double calculateSuggestedCash(double amount) {
     if (amount <= 50000) return 50000;
     if (amount <= 100000) return 100000;
     if (amount <= 150000) return 150000;
@@ -772,8 +400,8 @@ class PosProvider extends ChangeNotifier {
     return (amount / 50000).ceil() * 50000.0;
   }
 
-  // Complete Order
-  PosTransaction completeTransaction() {
+  // Checkout & Selesaikan Transaksi - WAJIB simpan ke collection('transaksi') & kurangi stok di collection('barang')
+  Future<PosTransaction> completeTransaction() async {
     final now = DateTime.now();
     final dateStr =
         '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
@@ -800,56 +428,126 @@ class PosProvider extends ChangeNotifier {
       totalCost: totalCost,
     );
 
-    // Deduct stocks
-    for (final cartItem in _cart) {
-      final pIndex =
-          _products.indexWhere((p) => p.id == cartItem.product.id);
-      if (pIndex != -1) {
-        _products[pIndex].stock =
-            (_products[pIndex].stock - cartItem.quantity).clamp(0, 99999);
+    try {
+      // 1. Simpan ke Firestore via Atomic Batch: Nota di 'transaksi' & potong stok di 'products'
+      final batch = FirebaseFirestore.instance.batch();
+      final trxDoc = FirebaseFirestore.instance.collection('transaksi').doc(transaction.id);
+      batch.set(trxDoc, transaction.toJson());
+
+      for (final cartItem in _cart) {
+        final prodDoc = FirebaseFirestore.instance.collection('products').doc(cartItem.product.id);
+        batch.update(prodDoc, {
+          'stock': FieldValue.increment(-cartItem.quantity),
+        });
       }
+
+      await batch.commit();
+
+      // 2. Potong stok lokal
+      for (final cartItem in _cart) {
+        final pIndex = _products.indexWhere((p) => p.id == cartItem.product.id);
+        if (pIndex != -1) {
+          _products[pIndex].stock =
+              (_products[pIndex].stock - cartItem.quantity).clamp(0, 99999);
+        }
+      }
+
+      _transactions.insert(0, transaction);
+      _lastCompletedTransaction = transaction;
+
+      _saveProducts();
+      _saveTransactions();
+      _cart.clear();
+
+      notifyListeners();
+      return transaction;
+    } catch (e) {
+      debugPrint('Firestore completeTransaction error: $e');
+      rethrow; // Lempar error agar SnackBar menampilkan ke pengguna!
     }
-
-    _transactions.insert(0, transaction);
-    _lastCompletedTransaction = transaction;
-
-    _saveProducts();
-    _saveTransactions();
-    _cart.clear();
-
-    notifyListeners();
-    return transaction;
   }
 
-  // Inventory Actions
-  void quickRestock(String productId, int addAmount) {
-    final index = _products.indexWhere((p) => p.id == productId);
-    if (index != -1) {
-      _products[index].stock += addAmount;
+  // Tambah Barang - WAJIB simpan langsung ke FirebaseFirestore collection('products')
+  Future<void> addProduct(Product newProduct) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('products')
+          .doc(newProduct.id)
+          .set(newProduct.toJson());
+
+      final idx = _products.indexWhere((p) => p.id == newProduct.id);
+      if (idx != -1) {
+        _products[idx] = newProduct;
+      } else {
+        _products.add(newProduct);
+      }
       _saveProducts();
       notifyListeners();
+    } catch (e) {
+      debugPrint('Firestore addProduct error: $e');
+      rethrow;
     }
   }
 
-  void addProduct(Product newProduct) {
-    _products.add(newProduct);
-    _saveProducts();
-    notifyListeners();
+  // Alias tambahBarang
+  Future<void> tambahBarang(Product newProduct) async => addProduct(newProduct);
+
+  // Update Barang - WAJIB update langsung ke FirebaseFirestore collection('products')
+  Future<void> updateProduct(Product updatedProduct) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('products')
+          .doc(updatedProduct.id)
+          .set(updatedProduct.toJson(), SetOptions(merge: true));
+
+      final index = _products.indexWhere((p) => p.id == updatedProduct.id);
+      if (index != -1) {
+        _products[index] = updatedProduct;
+        _saveProducts();
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Firestore updateProduct error: $e');
+      rethrow;
+    }
   }
 
-  void updateProduct(Product updatedProduct) {
-    final index = _products.indexWhere((p) => p.id == updatedProduct.id);
-    if (index != -1) {
-      _products[index] = updatedProduct;
+  // Hapus Barang - WAJIB hapus langsung dari FirebaseFirestore collection('products')
+  Future<void> deleteProduct(String productId) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('products')
+          .doc(productId)
+          .delete();
+
+      _products.removeWhere((p) => p.id == productId);
       _saveProducts();
       notifyListeners();
+    } catch (e) {
+      debugPrint('Firestore deleteProduct error: $e');
+      rethrow;
     }
   }
 
-  void deleteProduct(String productId) {
-    _products.removeWhere((p) => p.id == productId);
-    _saveProducts();
-    notifyListeners();
+  // Restock Cepat
+  Future<void> quickRestock(String productId, int addAmount) async {
+    try {
+      final index = _products.indexWhere((p) => p.id == productId);
+      if (index != -1) {
+        final newStock = _products[index].stock + addAmount;
+        await FirebaseFirestore.instance
+            .collection('products')
+            .doc(productId)
+            .update({'stock': newStock});
+
+        _products[index].stock = newStock;
+        _saveProducts();
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Firestore quickRestock error: $e');
+      rethrow;
+    }
   }
 
   // Analytics Helpers
@@ -915,7 +613,7 @@ class PosProvider extends ChangeNotifier {
 
     final total = tunai + qris + transfer;
     if (total == 0) {
-      return {'Tunai': 65.0, 'QRIS': 28.0, 'Transfer': 7.0};
+      return {'Tunai': 100.0, 'QRIS': 0.0, 'Transfer': 0.0};
     }
     return {
       'Tunai': (tunai / total) * 100,
@@ -939,14 +637,17 @@ class PosProvider extends ChangeNotifier {
       }
     }
 
-    final list = qtyMap.entries.map((entry) {
-      final p = prodMap[entry.key]!;
-      return {
-        'product': p,
-        'quantity': entry.value,
-        'revenue': revMap[entry.key] ?? 0.0,
-      };
-    }).toList();
+    final list = <Map<String, dynamic>>[];
+    for (final entry in qtyMap.entries) {
+      final p = prodMap[entry.key];
+      if (p != null) {
+        list.add({
+          'product': p,
+          'quantity': entry.value,
+          'revenue': revMap[entry.key] ?? 0.0,
+        });
+      }
+    }
 
     list.sort((a, b) => (b['quantity'] as int).compareTo(a['quantity'] as int));
     return list;
@@ -969,4 +670,3 @@ class PosProvider extends ChangeNotifier {
         .length;
   }
 }
-

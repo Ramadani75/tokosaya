@@ -53,3 +53,18 @@ class CurrencyFormatter {
   }
 }
 
+class DateFormatter {
+  static String formatDateTime(DateTime dt) {
+    return DateFormat('dd MMM yyyy, HH:mm', 'id_ID').format(dt);
+  }
+
+  static String formatTimeOnly(DateTime dt) {
+    return DateFormat('HH:mm').format(dt);
+  }
+
+  static String formatDateOnly(DateTime dt) {
+    return DateFormat('dd MMM yyyy', 'id_ID').format(dt);
+  }
+}
+
+
