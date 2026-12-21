@@ -29,6 +29,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _isLoading = false;
+  String _selectedRole = 'kasir'; // 'kasir' | 'owner'
 
   @override
   void initState() {
@@ -46,78 +47,38 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _showLoadingDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: Dialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: const [
-                CircularProgressIndicator(color: AppColors.primary),
-                SizedBox(width: 16),
-                Text(
-                  'Mendaftarkan Akun...',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _hideLoadingDialog() {
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
-    }
-  }
-
   Future<void> _handleGoogleRegister() async {
+    if (_isLoading) return;
     setState(() => _isLoading = true);
-    _showLoadingDialog();
 
     try {
-      final cred = await AuthService().signInWithGoogle();
+      final cred = await AuthService().signInWithGoogle(
+        preferredRole: _selectedRole,
+      );
 
-      _hideLoadingDialog();
+      if (!mounted) return;
       setState(() => _isLoading = false);
-
-      if (mounted) {
-        final name = cred.user?.displayName ?? 'Pengguna Google';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Pendaftaran Akun Google berhasil! Selamat datang, $name.'),
-            backgroundColor: AppColors.secondary,
-          ),
-        );
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeCatalogScreen()),
-          (route) => false,
-        );
-      }
+      final name = cred.user?.displayName ?? 'Pengguna Google';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Pendaftaran Akun Google berhasil! Selamat datang, $name.'),
+          backgroundColor: AppColors.secondary,
+        ),
+      );
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeCatalogScreen()),
+        (route) => false,
+      );
     } catch (e) {
-      _hideLoadingDialog();
+      if (!mounted) return;
       setState(() => _isLoading = false);
-      if (mounted) {
-        _showErrorSnackBar(e.toString());
-      }
+      _showErrorSnackBar(e.toString());
     }
   }
 
   Future<void> _handleRegister() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     if (_passwordController.text != _confirmPasswordController.text) {
@@ -126,37 +87,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
 
     setState(() => _isLoading = true);
-    _showLoadingDialog();
 
     try {
       await AuthService().signUpWithEmail(
         nama: _nameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
+        role: _selectedRole,
       );
 
-      _hideLoadingDialog();
+      if (!mounted) return;
       setState(() => _isLoading = false);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Pendaftaran akun berhasil! Selamat datang.'),
-            backgroundColor: AppColors.secondary,
-          ),
-        );
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeCatalogScreen()),
-          (route) => false,
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pendaftaran akun berhasil! Selamat datang.'),
+          backgroundColor: AppColors.secondary,
+        ),
+      );
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeCatalogScreen()),
+        (route) => false,
+      );
     } catch (e) {
-      _hideLoadingDialog();
+      if (!mounted) return;
       setState(() => _isLoading = false);
-      if (mounted) {
-        _showErrorSnackBar(e.toString());
-      }
+      _showErrorSnackBar(e.toString());
     }
   }
 
@@ -314,6 +270,145 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        // Pilih Role (Kasir / Owner)
+                        const Text(
+                          'Daftar Sebagai (Role) *',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () =>
+                                    setState(() => _selectedRole = 'kasir'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                    horizontal: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _selectedRole == 'kasir'
+                                        ? AppColors.maduraRedLight
+                                        : const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: _selectedRole == 'kasir'
+                                          ? AppColors.maduraRed
+                                          : const Color(0xFFE2E8F0),
+                                      width: _selectedRole == 'kasir' ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.qr_code_scanner_rounded,
+                                        size: 18,
+                                        color: _selectedRole == 'kasir'
+                                            ? AppColors.maduraRed
+                                            : Colors.grey.shade600,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Kasir',
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: _selectedRole == 'kasir'
+                                                    ? AppColors.maduraRed
+                                                    : AppColors.onSurface,
+                                              ),
+                                            ),
+                                            const Text(
+                                              'Scan barang',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                color: AppColors.textMuted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () =>
+                                    setState(() => _selectedRole = 'owner'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                    horizontal: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _selectedRole == 'owner'
+                                        ? AppColors.maduraRedLight
+                                        : const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: _selectedRole == 'owner'
+                                          ? AppColors.maduraRed
+                                          : const Color(0xFFE2E8F0),
+                                      width: _selectedRole == 'owner' ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.admin_panel_settings_rounded,
+                                        size: 18,
+                                        color: _selectedRole == 'owner'
+                                            ? AppColors.maduraRed
+                                            : Colors.grey.shade600,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Owner',
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: _selectedRole == 'owner'
+                                                    ? AppColors.maduraRed
+                                                    : AppColors.onSurface,
+                                              ),
+                                            ),
+                                            const Text(
+                                              'Kelola toko',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                color: AppColors.textMuted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+
                         // Nama Lengkap
                         TextFormField(
                           controller: _nameController,

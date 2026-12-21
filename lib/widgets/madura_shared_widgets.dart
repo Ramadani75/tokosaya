@@ -480,7 +480,8 @@ class MaduraStorefrontGraphic extends StatelessWidget {
           // Main store building
           Container(
             width: width * 0.88,
-            height: height * 0.72,
+            height: height * 0.76,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: const Color(0xFFFFF8E1),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
@@ -491,19 +492,25 @@ class MaduraStorefrontGraphic extends StatelessWidget {
                 // Signboard
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2.5),
                   decoration: const BoxDecoration(
                     color: AppColors.maduraRed,
                     borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
                   ),
-                  child: const Text(
-                    'TOKO MADURA',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.maduraYellowBright,
-                      fontSize: 7.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.4,
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'TOKO MADURA',
+                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        color: AppColors.maduraYellowBright,
+                        fontSize: 7.5,
+                        height: 1.05,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.4,
+                      ),
                     ),
                   ),
                 ),
@@ -512,7 +519,7 @@ class MaduraStorefrontGraphic extends StatelessWidget {
                   children: List.generate(7, (i) {
                     return Expanded(
                       child: Container(
-                        height: 8,
+                        height: 7,
                         decoration: BoxDecoration(
                           color: i.isEven ? AppColors.maduraRed : Colors.white,
                           borderRadius: const BorderRadius.vertical(bottom: Radius.circular(4)),
@@ -521,40 +528,43 @@ class MaduraStorefrontGraphic extends StatelessWidget {
                     );
                   }),
                 ),
-                const Spacer(),
-                // Warm store glass window
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: Container(
-                          height: height * 0.28,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFFFE082), Color(0xFFFFB300)],
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
+                // Warm store glass window (flexibly fills remaining height — zero overflow)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(7, 5, 7, 5),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFFFE082), Color(0xFFFFB300)],
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                              ),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: const Color(0xFF795548), width: 1.2),
                             ),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: const Color(0xFF795548), width: 1.2),
-                          ),
-                          child: const Icon(Icons.storefront, size: 16, color: Color(0xFF8D6E63)),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Container(
-                          height: height * 0.28,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFCC80),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: const Color(0xFF795548), width: 1.2),
+                            child: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Icon(Icons.storefront, size: 16, color: Color(0xFF8D6E63)),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFCC80),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: const Color(0xFF795548), width: 1.2),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],

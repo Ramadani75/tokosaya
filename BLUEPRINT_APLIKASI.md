@@ -1,361 +1,390 @@
-# 📋 BLUEPRINT ARSITEKTUR & PANDUAN PENGEMBANGAN APLIKASI
-## **TokoSaya - Sistem POS & Manajemen Stok Warung Madura**
+# Blueprint Aplikasi — Toko Madura POS (`tokosaya`)
+
+> **Nama Aplikasi:** Warung Madura Cak Arip — POS & Belanja Cepat Toko Madura  
+> **Project ID Firebase:** `tokosaya-63ccf`  
+> **Platform Target:** Android, Web (Chrome/Edge), Windows Desktop  
+> **Framework & SDK:** Flutter `3.50.1` • Dart `3.14.0`  
+> **Versi Dokumen:** 2.0 (Sinkron dengan kondisi kode terbaru)
 
 ---
 
-## 📌 DAFTAR ISI
-1. [Ringkasan Eksekutif & Identitas Aplikasi](#1-ringkasan-eksekutif--identitas-aplikasi)
-2. [Arsitektur Sistem & Data Flow](#2-arsitektur-sistem--data-flow)
-3. [Struktur Direktori & Modul Proyek](#3-struktur-direktori--modul-proyek)
-4. [Spesifikasi Fitur & Logika Bisnis](#4-spesifikasi-fitur--logika-bisnis)
-   - [4.1 Autentikasi & Validasi Database Pengguna](#41-autentikasi--validasi-database-pengguna)
-   - [4.2 Manajemen Produk & Standardisasi Kategori](#42-manajemen-produk--standardisasi-kategori)
-   - [4.3 Kasir & Transaksi Penjualan (POS)](#43-kasir--transaksi-penjualan-pos)
-   - [4.4 Inventaris & Manajemen Stok](#44-inventaris--manajemen-stok)
-   - [4.5 Laporan Keuangan & Analitik](#45-laporan-keuangan--analitik)
-   - [4.6 Pengaturan Toko & Printer Struk Thermal](#46-pengaturan-toko--printer-struk-thermal)
-5. [Skema Database & Struktur Model Data](#5-skema-database--struktur-model-data)
-6. [Analisis Kesenjangan (Gap Analysis) & Hal yang Perlu Diperbaiki](#6-analisis-kesenjangan-gap-analysis--hal-yang-perlu-diperbaiki)
-7. [Rekomendasi Roadmap Pengembangan Selanjutnya](#7-rekomendasi-roadmap-pengembangan-selanjutnya)
+## 1. Ringkasan Eksekutif & Visi Produk
+
+**Toko Madura POS (`tokosaya`)** adalah aplikasi Point of Sale (POS), manajemen inventaris, dan pelaporan keuangan modern yang dirancang khusus dengan identitas visual khas **Toko Madura** (*Murah • Lengkap • Dekat • Buka 24 Jam*).
+
+Aplikasi ini menggabungkan kecepatan operasional kasir berbasis **scan barcode kamera langsung** dengan **sinkronisasi cloud real-time (Cloud Firestore)** serta **cache lokal offline-first (`SharedPreferences`)**, dilengkapi sistem **hak akses berbasis peran (Role-Based Access Control)** antara **Owner** dan **Kasir**.
+
+### Nilai Utama Aplikasi
+- **Cepat & Responsif:** Startup dan perpindahan pasca-login instan berkat cache lokal (`SharedPreferences`) dan in-memory role caching.
+- **Akurat & Real-Time:** Transaksi memakai *Firestore Atomic Batch* yang menyimpan nota sekaligus memotong stok produk secara serentak.
+- **Aman dengan Pembagian Role:** **Owner** memegang kendali penuh manajemen toko & akun, sedangkan **Kasir** difokuskan khusus pada mode **Scan Barang & Transaksi**.
+- **Desain Khas Toko Madura:** Konsisten memakai tipografi **Poppins**, warna merah-kuning khas warung Madura, banner promosi interaktif, dan tata letak responsif di HP maupun desktop.
 
 ---
 
-## 1. RINGKASAN EKSEKUTIF & IDENTITAS APLIKASI
+## 2. Arsitektur Sistem & Tech Stack
 
-| Properti | Keterangan |
-| :--- | :--- |
-| **Nama Aplikasi** | TokoSaya (POS Toko Madura Cak Arip) |
-| **Framework** | Flutter 3.x (Dart SDK ^3.13.7) |
-| **Platform Target** | Android, Windows Desktop, Web, iOS |
-| **Arsitektur State** | Provider Pattern (`MultiProvider`, `PosProvider`) |
-| **Penyimpanan Lokal** | `SharedPreferences` (Offline-first persistence) |
-| **Backend & Cloud** | Firebase Core, Firebase Auth, Cloud Firestore |
-| **Tema Desain** | Madura Heritage Tone (Maroon `#800024`, Gold/Orange accent, Clean Card UI) |
-
-Aplikasi ini dirancang khusus untuk memfasilitasi kebutuhan operasional toko kelontong / warung sembako modern (khususnya karakteristik Warung Madura 24 jam) yang mengutamakan kecepatan input transaksi, pencarian produk cepat, pengawasan stok kritis bahan pokok, fleksibilitas metode pembayaran (Tunai, QRIS, Transfer), serta pencetakan struk termal.
-
----
-
-## 2. ARSITEKTUR SISTEM & DATA FLOW
-
-Aplikasi menggunakan pola **Layered Clean Architecture** yang disederhanakan untuk kebutuhan performa tinggi pada perangkat mobile maupun desktop:
+### 2.1 Diagram Arsitektur
 
 ```mermaid
-graph TD
-    UI[Layar UI / Screens\nLogin, Kasir, Stok, Laporan, Pengaturan]
-    
-    subgraph State Management & Services
-        POS[PosProvider\nKatalog, Keranjang, Transaksi, Filter]
-        AUTH[AuthService\nVerifikasi Google/Email, Firestore, Session]
-    end
-    
-    subgraph Data Layer & Persistence
-        SP[(SharedPreferences\nLocal Offline Cache & Settings)]
-        FS[(Cloud Firestore\nKoleksi 'users', 'products', 'transactions')]
-        FA[(Firebase Authentication)]
-    end
+flowchart TD
+    UI["Presentation Layer (Flutter UI - Poppins & Toko Madura Theme)"]
+    NAV["Role-Aware Navigation (AuthWrapper -> HomeCatalogScreen -> MainNavigationScreen)"]
+    STATE["State Management (PosProvider - ChangeNotifier)"]
+    AUTH["AuthService (Firebase Auth + Google Sign-In + Role Sync)"]
+    FS["FirestoreService (Products & Transactions)"]
+    LOCAL["Offline Cache (SharedPreferences + In-Memory Role Cache)"]
+    CLOUD["Firebase Cloud (Authentication & Cloud Firestore: users, products, transaksi)"]
+    HW["Device Hardware (Camera / Webcam Scanner, QR Generator, Thermal Receipt Preview)"]
 
-    UI -->|Memanggil Aksi & Listen State| POS
-    UI -->|Otentikasi Akun| AUTH
-    
-    POS -->|Load & Save Data Lokal| SP
-    AUTH -->|Verifikasi Dokumen Terdaftar| FS
-    AUTH -->|Simpan Akun Lokal| SP
-    AUTH -->|Sign In / Sign Up| FA
+    UI --> NAV
+    NAV --> STATE
+    NAV --> AUTH
+    STATE --> FS
+    STATE --> LOCAL
+    AUTH --> LOCAL
+    AUTH --> CLOUD
+    FS --> CLOUD
+    UI --> HW
 ```
 
-### Karakteristik Dual-Mode (Hybrid Online/Offline):
-1. **Mode Offline-First**: Aplikasi tetap dapat beroperasi 100% normal tanpa koneksi internet dengan memanfaatkan `SharedPreferences` sebagai basis data lokal transaksi, inventaris produk, profil toko, dan akun kasir.
-2. **Mode Cloud Sync**: Ketika terhubung dengan Firebase, data pengguna otomatis tercatat di koleksi Firestore (`users`) dengan validasi integritas data server.
+### 2.2 Stack Teknologi Utama ([pubspec.yaml](file:///c:/Users/axioo/Documents/tokosaya/pubspec.yaml))
+
+| Kategori | Paket / Teknologi | Fungsi Utama |
+| :--- | :--- | :--- |
+| **Core Framework** | Flutter SDK `3.50.1`, Dart `3.14.0` | UI lintas platform (Android, Web, Windows) |
+| **State Management** | `provider: ^6.1.5+1` | Manajemen keranjang, katalog, filter, transaksi, dan profil toko |
+| **Backend & Auth** | `firebase_core`, `firebase_auth`, `cloud_firestore`, `google_sign_in` | Autentikasi Email/Google, penyimpanan real-time, dan manajemen role |
+| **Penyimpanan Lokal** | `shared_preferences: ^2.5.6` | Cache offline produk, transaksi, profil toko, printer, dan role pengguna |
+| **Scanner Barcode** | `mobile_scanner: ^7.5.0`, `camera: ^0.12.2`, `camera_windows: ^0.3.1`, `flutter_zxing: ^3.1.1` | Pemindaian barcode langsung di HP (Android/Web) maupun webcam laptop Windows |
+| **Tipografi & Format** | `google_fonts: ^9.0.0`, `intl: ^0.20.3`, `flutter_localizations` | Font `Poppins`, format mata uang `Rp`, dan tanggal lokal `id_ID` |
+| **Pembayaran & Media** | `qr_flutter: ^4.1.0`, `image_picker: ^1.2.4`, `url_launcher: ^6.3.3` | Generator QRIS dinamis, unggah/foto produk (Galeri/Kamera), dan tautan eksternal |
 
 ---
 
-## 3. STRUKTUR DIREKTORI & MODUL PROYEK
+## 3. Sistem Autentikasi & Hak Akses Role (RBAC)
 
-```text
-tokosaya/
-├── android/                   # Konfigurasi Native Android & google-services.json
-├── assets/
-│   └── images/                # Aset Gambar Lokal Produk & Logo
-│       ├── logo_warung.jpg    # Logo Header Toko
-│       ├── minyak_bimoli.jpg  # [BARU] Foto Produk Minyak Bimoli 2L
-│       ├── teh_pucuk.webp     # [BARU] Foto Produk Teh Pucuk Harum 350ml
-│       └── le_minerale.jpg    # [BARU] Foto Produk Le Minerale 600ml
-├── lib/
-│   ├── main.dart              # Entry Point, Inisialisasi Firebase & AuthWrapper
-│   ├── models/                # Struktur Entitas Data
-│   │   ├── product.dart       # Model SKU Produk & Kalkulasi Margin
-│   │   ├── cart_item.dart     # Model Item Keranjang Belanja
-│   │   ├── transaction.dart   # Model Riwayat Transaksi & Struk
-│   │   ├── store_profile.dart # Model Profil Toko & WhatsApp
-│   │   └── printer_settings.dart # Model Konfigurasi Printer Thermal
-│   ├── providers/
-│   │   └── pos_provider.dart  # Otak Logika Kasir, Keranjang, Filter, & Stok
-│   ├── services/
-│   │   └── auth_service.dart  # Layanan Otentikasi, Cek Database Google/Email
-│   ├── theme/
-│   │   └── app_theme.dart     # Palet Warna, Tipografi Google Fonts, & Style
-│   ├── utils/
-│   │   └── formatters.dart    # Format Rupiah & Pecahan Kembalian Cerdas
-│   ├── widgets/               # Komponen UI Reusable
-│   │   ├── product_image.dart # [BARU] Render Hybrid Asset/Network Gambar
-│   │   ├── responsive_frame.dart # Shell Responsif Mobile/Desktop
-│   │   ├── barcode_scanner_modal.dart # Modal Scanner Barcode
-│   │   ├── stock_alert_bottom_sheet.dart # Peringatan & Restok Cepat
-│   │   └── thermal_receipt_widget.dart # Komponen Visual Struk Termal 58/80mm
-│   └── screens/
-│       ├── auth/
-│       │   ├── login_screen.dart     # Login Google & Email + Proteksi Akun
-│       │   └── register_screen.dart  # Registrasi Akun Baru ke Database
-│       ├── home/
-│       │   └── home_catalog_screen.dart # Host Navigasi & Akun Profil
-│       ├── kasir/
-│       │   └── kasir_screen.dart     # Layar Utama Penjualan Kasir
-│       ├── checkout/
-│       │   └── checkout_screen.dart  # Pembayaran Tunai, QRIS, & Transfer
-│       ├── stok/
-│       │   ├── stok_screen.dart      # Daftar Stok & Filter per Kategori
-│       │   ├── add_edit_product_dialog.dart # Dialog Modal Tambah/Edit
-│       │   └── add_edit_product_screen.dart # Layar Penuh Tambah/Edit
-│       ├── laporan/
-│       │   └── laporan_screen.dart   # Rekap Omset, Laba, & Produk Terlaris
-│       ├── pengaturan/
-│       │   └── pengaturan_screen.dart# Setting Profil Toko & Printer
-│       └── receipt/
-│           └── receipt_screen.dart   # Tampilan Nota Selesai Bayar & Kirim WA
-└── pubspec.yaml               # Dependensi & Pendaftaran Direktori Aset
-```
+Aplikasi menerapkan pemisahan hak akses **Owner** vs **Kasir** yang tersimpan di koleksi Firestore `users/{uid}` dan disinkronkan secara real-time melalui [auth_service.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/services/auth_service.dart).
 
----
-
-## 4. SPESIFIKASI FITUR & LOGIKA BISNIS
-
-### 4.1 Autentikasi & Validasi Database Pengguna
-
-Sistem autentikasi telah diperbarui dengan validasi database yang ketat:
+### 3.1 Alur Autentikasi & Penentuan Role
 
 ```mermaid
 sequenceDiagram
-    actor User as Pengguna
-    participant Login as LoginScreen
-    participant Auth as AuthService
-    participant DB as Firestore & Local DB
-    participant Home as HomeCatalogScreen
+    participant U as Pengguna
+    participant L as Login / Register Screen
+    participant A as AuthService
+    participant F as Firebase Auth & Firestore
+    participant H as HomeCatalogScreen
+    participant N as MainNavigationScreen
 
-    User->>Login: Klik "Lanjutkan dengan Google" / Input Email
-    Login->>Auth: Minta Verifikasi Akun (Email / UID)
-    Auth->>DB: Cek apakah akun terdaftar di 'users' / 'registered_users'?
-    
-    alt Akun Belum Terdaftar
-        DB-->>Auth: False (Data tidak ditemukan)
-        Auth->>Auth: Batalkan Sesi & SignOut
-        Auth-->>Login: Lempar UserNotRegisteredException
-        Login-->>User: Tampilkan Dialog "Belum Mempunyai Akun" + Opsi Daftar
-    else Akun Sudah Terdaftar
-        DB-->>Auth: True (Data valid)
-        Auth->>DB: Update lastLogin Timestamp
-        Auth->>Auth: Simpan Sesi Login Aktif
-        Auth-->>Login: Sukses
-        Login-->>Home: Masuk ke Dashboard Utama
+    U->>L: Login Email / Google atau Daftar (+ Pilih Role)
+    L->>A: signInWithEmail / signInWithGoogle / signUpWithEmail
+    A->>F: Autentikasi Firebase Auth
+    F-->>A: UserCredential (uid, email, displayName)
+    A-->>L: Login Sukses (tanpa blocking dialog)
+    L->>H: Masuk ke HomeCatalogScreen
+    H->>A: streamCurrentUserRole()
+    A-->>H: Yield role dari cache instan (0-5ms)
+    A->>F: Sinkronisasi users/{uid} (timeout 4 detik + realtime listener)
+    F-->>A: Role terbaru ('owner' atau 'kasir')
+    A-->>H: Emit role terbaru
+    alt Role == 'owner'
+        H->>N: Mode Owner (5 Tab Penuh + Kelola Toko & Role)
+    else Role == 'kasir'
+        H->>N: Mode Kasir (3 Tab Terbatas: Scan Barang, Keranjang, Akun)
     end
 ```
 
-#### Aturan Bisnis Autentikasi:
-1. **Pencegahan Akun Tak Dikenal**: Akun Google maupun Email yang belum pernah didaftarkan **tidak bisa masuk** ke sistem.
-2. **Pemberitahuan Informatif**: Muncul dialog khusus *"Belum Mempunyai Akun"* yang menjelaskan bahwa email tersebut belum terdaftar di database Toko Saya.
-3. **Pendaftaran Akun Terpadu**: Di layar `RegisterScreen`, pengguna dapat mendaftar melalui:
-   - **Tombol "Daftar dengan Akun Google"**: Mengambil identitas Google dan menyimpannya langsung ke Firestore serta database lokal.
-   - **Formulir Email & Kata Sandi**: Menyimpan nama, email, password terenkripsi, dan tanggal pendaftaran.
-4. **Siklus Logout & Re-Login**: Ketika pengguna logout, hanya token sesi aktif yang dihapus; data akun tetap tersimpan permanen di database. Saat ingin masuk kembali, pengguna cukup memilih akun yang telah didaftarkan.
+### 3.2 Matriks Hak Akses (`Owner` vs `Kasir`)
+
+| Fitur / Halaman | Owner (`owner`) | Kasir (`kasir`) | Keterangan |
+| :--- | :---: | :---: | :--- |
+| **Beranda & Slider Promo** | Akses Penuh | Disembunyikan | Kasir langsung mendarat di **Scan Barang** |
+| **Katalog Kategori** | Akses Penuh | Disembunyikan | Khusus navigasi Owner |
+| **Scan Barcode Barang** | Akses Penuh | Akses Penuh | Mode utama Kasir (Kamera + Cari Manual) |
+| **Keranjang & Checkout** | Akses Penuh | Akses Penuh | Menyelesaikan transaksi hasil scan & cetak struk |
+| **Kelola Stok & Tambah/Edit Produk** | Akses Penuh | Diblokir | Hanya tampil pada menu Owner |
+| **Laporan Omset Keuangan** | Akses Penuh | Diblokir | Hanya tampil pada menu Owner |
+| **Pengaturan Toko & Printer** | Akses Penuh | Diblokir | Ikon gerigi pengaturan disembunyikan untuk Kasir |
+| **Kelola Owner & Kasir** | Akses Penuh | Diblokir | Ubah role & tambah akun baru tanpa logout Owner |
+| **Profil Akun & Logout** | Akses Penuh | Akses Penuh | Menampilkan badge role aktif & tombol keluar |
+
+> [!NOTE]
+> **Mekanisme Bootstrap & Keamanan Akun Pertama:**
+> 1. Akun pertama yang masuk saat koleksi `users` belum memiliki `owner` otomatis ditetapkan sebagai **`owner`** agar pemilik toko tidak pernah terkunci keluar.
+> 2. Pada halaman [role_management_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/akun/role_management_screen.dart), Owner dapat membuat akun Kasir/Owner baru menggunakan instance `FirebaseApp` sekunder (`OwnerUserCreator`) sehingga sesi login Owner tidak terputus.
+> 3. Sistem melarang penurunan role `owner` menjadi `kasir` jika hanya tersisa **1 akun Owner** di toko.
 
 ---
 
-### 4.2 Manajemen Produk & Standardisasi Kategori
+## 4. Desain Sistem UI/UX (Toko Madura Design System)
 
-Katalog produk telah dibersihkan sehingga setiap kategori memiliki konten yang akurat dan relevan:
+Seluruh tampilan diselaraskan melalui [app_theme.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/theme/app_theme.dart) dengan karakteristik visual warung Madura modern:
 
-| Kategori | Daftar Produk Bawaan | Catatan Penyesuaian |
+### 4.1 Palet Warna Utama
+
+| Token Warna | Kode Hex | Penggunaan |
 | :--- | :--- | :--- |
-| **Sembako & Beras** | - Beras Ramos Wangi 5kg<br>- Beras Setra Ramos 1kg<br>- Minyak Goreng Bimoli 2L *(Foto baru)*<br>- Telur Ayam Negeri 1kg<br>- Gula Pasir Gulaku 1kg<br>- Tepung Terigu Segitiga Biru 1kg | **Murni Sembako & Beras**. Produk mie instan/snack telah dipindahkan agar kategori ini bersih. |
-| **Minuman Dingin** | - Teh Pucuk Harum 350ml *(Foto baru)*<br>- Le Minerale 600ml *(Foto baru)*<br>- Kopi Kapal Api Special Mix (Renceng) | Menggunakan aset foto lokal resmi dengan resolusi optimal dan rasio botol proporsional. |
-| **Rokok & Snack** | - Chitato Sapi Panggang 68g<br>- Djarum Super 12<br>- Indomie Goreng Spesial | Indomie diposisikan pada makanan cepat saji/snack warung. |
-| **Bumbu & Dapur** | - Garam Dapur Cap Kapal 250g<br>- Kecap Manis Bango 520ml<br>- Royco Rasa Sapi 100g | Kategori bumbu dapur kini memiliki item asli bumbu memasak. |
-| **Kebutuhan Umum** | - Bensin Pertalite Botol 1L<br>- Sunlight Jeruk Nipis 650ml | Mengakomodasi komoditas khas Warung Madura (bensin eceran & sabun cuci). |
+| `maduraRed` / `primary` | `#E53935` | Header utama, tombol CTA, harga produk, badge aktif |
+| `maduraRedDark` / `primaryContainer` | `#C62828` | Gradasi header merah tua, tombol tekan, aksen gelombang bawah |
+| `maduraYellow` | `#FFC107` | Teks `MADURA`, swoosh logo, aksen pita lengkung header & bawah |
+| `maduraYellowBright` | `#FFEA00` | Highlight logo `MADURA`, garis kecepatan keranjang |
+| `secondary` / `emeraldPositive` | `#006C4A` / `#059669` | Status stok aman, badge `Berhasil`, persentase pertumbuhan positif |
+| `amberWarning` | `#D97706` | Peringatan stok menipis, kotak info kuning |
+| `background` | `#F7F9FB` | Latar belakang kanvas halaman agar kartu putih kontras dan bersih |
+| `onSurface` | `#191C1E` | Teks utama kontras tinggi |
 
-#### Komponen `ProductImage`:
-- Menggantikan `Image.network` langsung.
-- Mendeteksi awalan path `assets/images/` untuk memanggil `Image.asset`.
-- Mendeteksi URL `http/https` untuk memanggil `Image.network`.
-- Menyediakan fallback icon cadangan jika URL kosong atau terjadi kegagalan jaringan.
-
----
-
-### 4.3 Kasir & Transaksi Penjualan (POS)
-
-1. **Pencarian Cerdas (Smart Search & Category Fallback)**:
-   - Pencarian memeriksa: Nama produk, kategori, barcode SKU, dan supplier.
-   - Jika pengguna sedang berada di tab kategori tertentu (misal: *Sembako & Beras*) lalu mengetik kata kunci produk dari kategori lain (misal: *"pucuk"* atau *"minerale"*), sistem secara otomatis melakukan pencarian global agar produk tetap ditemukan tanpa menampilkan halaman kosong.
-2. **Kalkulator Pecahan Uang Tunai Cerdas (`getChangeBreakdownHint`)**:
-   - Menghitung kembalian otomatis dan memberikan saran pecahan fisik uang (contoh: *"Siapkan: 1 lembar Rp20.000 + 1 koin Rp500"*).
-3. **Biaya Tambahan Kantong Kresek**:
-   - Checkbox opsional penambahan biaya kantong kresek (Rp500) yang transparan tercantum di struk.
-4. **Metode Pembayaran Lengkap**:
-   - **Tunai**: Tombol nominal cepat (Uang Pas, 20rb, 50rb, 100rb).
-   - **QRIS Dinamis**: Render QR code otomatis via library `qr_flutter`.
-   - **Transfer Bank**: Nomor rekening resmi toko dengan tombol salin cepat.
+### 4.2 Tipografi & Komponen Khas
+- **Font Default:** `Poppins` (via `GoogleFonts.poppinsTextTheme` di `MaterialApp.theme`) untuk seluruh halaman.
+- **Identitas Brand:** Judul `TOKO` (putih bold italic) + `MADURA` (kuning bold italic) dilengkapi ikon keranjang cepat (`MaduraSpeedCartLogo`) dan garis bawah melengkung kuning (`YellowSwooshUnderlinePainter`) di [madura_shared_widgets.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/widgets/madura_shared_widgets.dart).
+- **Header & Pita Bawah Lengkung:** Komponen `TokoMaduraBannerHeader` dan `TokoMaduraBottomWavePainter` di [stok_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/stok/stok_screen.dart) dipakai konsisten di Kelola Stok, Tambah/Edit Produk, Detail Transaksi, dan Kelola Role.
+- **Bingkai Responsif Desktop:** [responsive_frame.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/widgets/responsive_frame.dart) otomatis memusatkan tampilan dalam frame ponsel `440px` saat dibuka pada layar desktop lebar (`> 900px`), dan layar penuh pada ponsel/tablet.
 
 ---
 
-### 4.4 Inventaris & Manajemen Stok
+## 5. Struktur Direktori & Pemetaan Modul
 
-1. **Peringatan Stok Kritis (Critical Stock Alert)**:
-   - Produk dengan jumlah stok di bawah atau sama dengan `minStockAlert` ditandai dengan badge merah.
-   - Header aplikasi menampilkan lonceng notifikasi berisi jumlah SKU kritis.
-   - Bottom sheet restok cepat memungkinkan penambahan stok hanya dalam satu klik.
-2. **Filter Tab Lengkap**:
-   - Filter pill mencakup: *Semua*, *Kritis*, *Sembako & Beras*, *Minuman Dingin*, *Rokok & Snack*, *Bumbu & Dapur*, dan *Kebutuhan Umum*.
-3. **Preset Foto Cepat**:
-   - Saat menambah atau mengubah produk, kasir dapat memilih foto langsung dari preset katalog (Bimoli, Teh Pucuk, Le Minerale, Beras, Kopi, Chitato) tanpa perlu input URL manual.
-
----
-
-### 4.5 Laporan Keuangan & Analitik
-
-1. **Ringkasan Finansial Real-time**:
-   - Total Omset Kotor.
-   - Total Laba Bersih (dihitung otomatis dari `sellPrice - costPrice`).
-   - Estimasi Margin Keuntungan (%).
-   - Total Modal / HPP Barang Terjual.
-2. **Filter Rentang Waktu**:
-   - *Hari Ini* (Shift aktif).
-   - *7 Hari Terakhir*.
-   - *Bulan Ini*.
-   - *Semua Waktu*.
-3. **Metrik Tambahan**:
-   - Rata-rata Nilai Transaksi (*Average Order Value / AOV*).
-   - Distribusi Metode Pembayaran (Grafik rasio Tunai vs QRIS vs Transfer).
-   - Daftar 5 Produk Paling Laris (*Top Selling Products*).
-
----
-
-### 4.6 Pengaturan Toko & Printer Struk Thermal
-
-1. **Identitas Nota / Struk**:
-   - Pengaturan nama toko, slogan, alamat lengkap, nomor telepon / WhatsApp.
-   - Pesan kustom di bagian kaki struk (*Footer message*).
-2. **Konfigurasi Printer Kasir**:
-   - Pilihan lebar kertas struk: **58 mm** (printer saku mini) atau **80 mm** (printer meja desktop).
-   - Opsi auto-cut kertas & jumlah rangkap cetak.
-   - Preview visual nota termal interaktif di layar pengaturan sebelum dicetak.
-
----
-
-## 5. SKEMA DATABASE & STRUKTUR MODEL DATA
-
-### 5.1 Skema Koleksi `users` (Cloud Firestore & Local Storage)
-
-```json
-{
-  "uid": "google_109823471029384710293",
-  "name": "Cak Arip Madura",
-  "email": "arip.madura@gmail.com",
-  "photoUrl": "https://lh3.googleusercontent.com/...",
-  "role": "cashier",
-  "provider": "google",
-  "registered": true,
-  "createdAt": "2026-11-20T10:00:00Z",
-  "lastLogin": "2026-11-23T03:50:00Z"
-}
+```text
+tokosaya/
+├── assets/
+│   └── images/                      # Banner, poster slider, 8 ikon kategori, ilustrasi hero, foto produk
+├── android/                         # Konfigurasi Android (AGP 9.1.1, Gradle 9.5.0, google-services.json)
+├── web/                             # index.html (Google Fonts + deferred ZXing), manifest, ikon web
+└── lib/
+    ├── main.dart                    # Entry point, Firebase init, AppScrollBehavior, AuthWrapper
+    ├── firebase_options.dart        # Konfigurasi Firebase multi-platform (Web, Android, Windows)
+    ├── theme/
+    │   └── app_theme.dart           # Token warna AppColors & AppTheme.lightTheme (Poppins)
+    ├── models/
+    │   ├── app_user.dart            # Model akun & role ('owner' | 'kasir')
+    │   ├── product.dart             # Model produk, HPP, margin, stok kritis, toleransi harga
+    │   ├── cart_item.dart           # Item keranjang, subtotal, HPP & laba per item
+    │   ├── transaction.dart         # Nota transaksi, metode bayar, kembalian, profit
+    │   ├── store_profile.dart       # Identitas warung, alamat toko, nama kasir, footer struk
+    │   └── printer_settings.dart    # Konfigurasi printer thermal (58mm/80mm, auto-print, MAC)
+    ├── providers/
+    │   └── pos_provider.dart        # State global POS, listener Firestore realtime, analitik omset
+    ├── services/
+    │   ├── auth_service.dart        # Firebase Auth, Google Sign-In, role sync, pembuatan akun oleh Owner
+    │   └── firestore_service.dart   # Operasi CRUD Firestore & konversi foto produk Base64
+    ├── utils/
+    │   ├── formatters.dart          # Format Rupiah (id_ID), angka singkat, pecah kembalian, tanggal
+    │   └── responsive.dart          # Helper deteksi layar kecil / tablet
+    ├── widgets/
+    │   ├── madura_shared_widgets.dart   # Logo, swoosh, kartu produk, modal detail, scaffold sub-layar
+    │   ├── barcode_scanner_modal.dart   # Modal scanner barcode universal
+    │   ├── product_image.dart           # Renderer gambar produk (Asset, Network, Base64 Data URI)
+    │   ├── responsive_frame.dart        # Pembungkus responsif mobile/desktop
+    │   ├── stock_alert_bottom_sheet.dart # Notifikasi stok kritis
+    │   ├── thermal_receipt_widget.dart  # Komponen tampilan struk kertas thermal
+    │   ├── google_logo.dart             # Ikon logo Google
+    │   └── kantong_kresek_icon.dart     # Ikon kantong ramah lingkungan
+    └── screens/
+        ├── main_navigation_screen.dart  # Shell navigasi 5 tab (Owner) & 3 tab (Kasir)
+        ├── home/home_catalog_screen.dart # Wrapper pemantau stream role pengguna aktif
+        ├── auth/
+        │   ├── login_screen.dart        # Halaman Login Toko Madura
+        │   └── register_screen.dart     # Halaman Daftar + Pilihan Role (Kasir/Owner)
+        ├── beranda/beranda_screen.dart  # Beranda Owner (Slider 3 poster, 8 kategori, produk terdekat)
+        ├── kategori/kategori_screen.dart # Header menyatu + banner kuning + grid 4x2 kategori
+        ├── scan/scan_barcode_screen.dart # Scanner barcode live kamera + input manual
+        ├── keranjang/keranjang_screen.dart # Daftar belanja, stepper qty, lanjut checkout
+        ├── checkout/checkout_screen.dart # Detail Transaksi, voucher, 4 metode pembayaran
+        ├── receipt/receipt_screen.dart  # Halaman struk transaksi & cetak/bagikan
+        ├── stok/
+        │   ├── stok_screen.dart         # Kelola Stok (ringkasan, filter, restok cepat, scan)
+        │   └── add_edit_product_dialog.dart # Layar penuh Tambah / Edit Produk + foto & scan
+        ├── laporan/laporan_screen.dart  # Laporan Omset Keuangan (KPI, grafik garis, donut kategori)
+        ├── akun/
+        │   ├── akun_screen.dart         # Profil pengguna, badge role, menu Owner vs Kasir
+        │   └── role_management_screen.dart # Kelola akun Owner & Kasir (khusus Owner)
+        ├── pengaturan/pengaturan_screen.dart # Pengaturan identitas toko & printer thermal
+        └── kasir/kasir_screen.dart      # Tampilan kasir alternatif
 ```
 
-### 5.2 Skema Dokumen `products`
+---
 
-```json
-{
-  "id": "002011",
-  "name": "Minyak Goreng Bimoli 2L",
-  "barcode": "8992002011",
-  "category": "Sembako & Beras",
-  "unit": "pouch",
-  "costPrice": 32000.0,
-  "sellPrice": 36000.0,
-  "stock": 9,
-  "minStockAlert": 5,
-  "imageUrl": "assets/images/minyak_bimoli.jpg",
-  "supplier": "Salim Ivomas Pratama"
-}
-```
+## 6. Spesifikasi Detail Tiap Halaman & Fitur
 
-### 5.3 Skema Dokumen `transactions`
+### 6.1 Autentikasi (`LoginScreen` & `RegisterScreen`)
+- **[login_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/auth/login_screen.dart):** Header merah lengkung dengan logo `TOKO MADURA`, judul *"Selamat Datang!"* (Poppins Bold Italic), foto toko asli (`toko_madura_store.jpg`), ilustrasi tengah, form Email & Password, tombol **Login →** dengan indikator loading inline (tanpa modal blocking), tombol **Google**, lupa password via email, dan gelombang merah-kuning bawah.
+- **[register_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/auth/register_screen.dart):** Pilihan role **Kasir** (*Scan barang*) atau **Owner** (*Kelola toko*), pendaftaran via Email/Password atau Akun Google, serta penyimpanan role langsung ke Firestore `users/{uid}`.
 
-```json
-{
-  "id": "TRX-20261120-0001",
-  "invoiceNumber": "TR-20261120-0001",
-  "timestamp": "2026-11-20T08:30:00Z",
-  "cashierName": "Cak Arip",
-  "items": [
-    {
-      "productId": "001028",
-      "name": "Beras Setra Ramos 1kg",
-      "price": 14500.0,
-      "costPrice": 12800.0,
-      "quantity": 2,
-      "subtotal": 29000.0
+### 6.2 Beranda — Khusus Owner ([beranda_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/beranda/beranda_screen.dart))
+- **Header Merah:** Logo `TOKO MADURA` + slogan, pill *"Buka 24 Jam"* + alamat toko (ketuk untuk ubah **Alamat Toko**), ikon lonceng stok kritis, dan search bar putih dengan tombol scan merah.
+- **Slider 3 Poster Dinamis:** Menggunakan `AnimatedBuilder` pada `PageController` sehingga tinggi bingkai otomatis mengikuti rasio asli tiap poster tanpa teks terpotong:
+  1. `banner_beranda.jpg` (`804×344`) → ketuk untuk buka **Scan Barcode**.
+  2. `poster_beranda.jpg` (`1024×576`) → ketuk untuk buka **Kategori**.
+  3. `poster_beranda_3.jpg` (`1024×576`) → ketuk untuk filter **Minuman**.
+- **Kategori Favorit (Geser Horizontal):** 8 ikon foto produk kustom (*Sembako*, *Minuman*, *Rokok*, *Makanan Instan*, *Perawatan Rumah*, *Snack*, *Perawatan Diri*, *Lampu Batre*) ditambah kategori dinamis dari Firestore, mendukung geser sentuh, trackpad, maupun drag mouse.
+- **Produk Terdekat & Mini Cart:** Grid produk 2 kolom dengan badge diskon, harga merah tebal, tombol tambah keranjang, dan bar **Mini Cart** melayang menuju Checkout.
+
+### 6.3 Kategori — Khusus Owner ([kategori_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/kategori/kategori_screen.dart))
+- **Header & Banner Menyatu:** AppBar merah (*Kategori* bold italic + ikon keranjang ber-badge), kolom pencarian putih, dan banner kuning `banner_kategori.jpg` (*"Lengkap dan Hemat! di Toko Madura"*) menyatu tanpa celah.
+- **Grid 4×2 Kategori:** Memakai ke-8 ikon kategori yang sama dengan Beranda, diikuti daftar **Produk Populer** horizontal dan grid hasil filter.
+
+### 6.4 Scan Barcode — Owner & Kasir ([scan_barcode_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/scan/scan_barcode_screen.dart))
+- Pemindai kamera langsung (`MobileScanner` di Android/iOS/Web dan `CameraController` + `flutter_zxing` di Windows Desktop).
+- Dilengkapi tombol flash/ganti webcam, overlay sudut viewfinder + garis laser animasi, tombol **Cari Manual**, serta kartu hasil pindaian di bawah untuk langsung masuk ke keranjang.
+- Pada **Mode Kasir**, header menampilkan judul *"Scan Barang (Kasir)"* dengan pintasan langsung ke **Keranjang**.
+
+### 6.5 Keranjang & Detail Transaksi ([keranjang_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/keranjang/keranjang_screen.dart), [checkout_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/checkout/checkout_screen.dart))
+- **Keranjang Belanja:** Daftar item dengan foto, harga subtotal, tombol hapus per item / hapus semua, stepper kuantitas `- / +`, dan bar total menuju Checkout.
+- **Detail Transaksi (Checkout):** Header lengkung merah-kuning + tombol **Hapus Semua**, kartu rincian item, banner pill **Gunakan Voucher**, kartu **Ringkasan Belanja** (*Total Harga*, *Diskon*, *Biaya Layanan/Kantong*, *Total Pembayaran*), **4 Metode Pembayaran** (**Tunai**, **QRIS**, **Transfer Bank**, **E-Wallet**), dan tombol **Bayar Sekarang >** yang membuka sheet konfirmasi pembayaran (input uang diterima + tombol pecahan cepat + saran pecahan kembalian / kode QRIS / rekening BCA & Mandiri / E-Wallet).
+
+### 6.6 Struk Thermal ([receipt_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/receipt/receipt_screen.dart))
+- Menampilkan nota digital bergaya kertas struk thermal (`ThermalReceiptWidget`) lengkap dengan nama warung, alamat, nomor invoice, daftar barang, metode pembayaran, uang tunai, kembalian, dan pesan penutup.
+
+### 6.7 Kelola Stok & Tambah/Edit Produk — Khusus Owner ([stok_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/stok/stok_screen.dart), [add_edit_product_dialog.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/stok/add_edit_product_dialog.dart))
+- **Kelola Stok:** Header lengkung Toko Madura + latar depan toko, kolom pencarian, filter stok/kategori, tombol **+ Produk**, 3 kartu statistik (*Total Produk*, *Stok Aman*, *Stok Menipis*), daftar produk dengan badge status stok + tombol **Edit** & **+ Tambah** (restok cepat), serta tombol bawah **Scan Barcode Produk >** (otomatis membuka form Tambah Produk jika barcode belum terdaftar).
+- **Tambah / Edit Produk (Full Screen):** Kartu kuning **Scan Barcode Produk**, kotak **Tambah Foto** (Galeri, Kamera, URL manual, atau preset warung, tersimpan sebagai Base64 Data URI), input *Nama Produk*, *Kategori*, *Harga Jual*, *Stok Barang*, *Deskripsi*, bagian lipat *Detail Tambahan* (*Harga Modal/HPP*, *Satuan*, *Barcode*, *Min. Alert*), tombol hapus saat Edit, serta tombol **Batal** & **Simpan Produk**.
+
+### 6.8 Laporan Omset Keuangan — Khusus Owner ([laporan_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/laporan/laporan_screen.dart))
+- **Header Lengkung + Dropdown Periode:** `Hari Ini`, `7 Hari`, `30 Hari`, `90 Hari`, `Semua`.
+- **Kartu Hero Total Omset:** Nominal omset besar, badge persentase pertumbuhan vs periode sebelumnya, ilustrasi kasir (`laporan_omset_hero.png`), dapat diketuk untuk membuka sheet rincian 3 tab (*Tabel Penjualan*, *Per Nota*, *Barang Terjual*).
+- **Grid KPI 2×2:** *Jumlah Transaksi*, *Rata-rata Belanja*, *Produk Terjual*, dan *Laba Bersih*.
+- **Grafik Omset:** Grafik garis & area merah (`CustomPaint`) dengan pilihan rentang `7 Hari`, `30 Hari`, `90 Hari` dan badge total omset.
+- **Penjualan per Kategori:** Grafik donut 5 kelompok kategori (*Sembako*, *Minuman*, *Makanan*, *Perawatan*, *Lainnya*) lengkap dengan persentase dan nominal.
+- **Transaksi Terbaru:** Header merah + daftar nota terakhir ber-badge hijau `Berhasil`, ketuk nota untuk membuka struk.
+
+### 6.9 Akun, Pengaturan & Kelola Role ([akun_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/akun/akun_screen.dart), [role_management_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/akun/role_management_screen.dart), [pengaturan_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/pengaturan/pengaturan_screen.dart))
+- **Akun Owner:** Menampilkan badge emas `Role: Owner (Kelola Toko)`, ikon pengaturan di kanan atas, serta menu **Kelola Owner & Kasir**, **Alamat Toko**, **Kelola Stok & Tambah Produk**, **Laporan Omset & Keuangan**, **Bantuan & Pusat Layanan**, dan **Tentang Toko Madura**.
+- **Akun Kasir:** Menampilkan badge `Role: Kasir (Scan Barang)`, kartu info pembatasan mode Kasir, **Bantuan & Pusat Layanan**, **Tentang Toko Madura**, dan tombol **Ganti Akun / Keluar**.
+
+---
+
+## 7. Skema Database & Model Data
+
+Aplikasi menyimpan data utama di **Cloud Firestore** dengan 3 koleksi inti dan menyimpannya pula di cache lokal `SharedPreferences`.
+
+### 7.1 Entity-Relationship Diagram (Firestore Collections)
+
+```mermaid
+erDiagram
+    USERS {
+        string uid PK
+        string nama
+        string email
+        string fotoProfil
+        string role "owner | kasir"
+        string updatedAt
     }
-  ],
-  "subtotal": 29000.0,
-  "plasticFee": 500.0,
-  "totalAmount": 29500.0,
-  "totalCost": 25600.0,
-  "paymentMethod": "Tunai",
-  "cashPaid": 50000.0,
-  "changeAmount": 20500.0
-}
+
+    PRODUCTS {
+        string id PK
+        string name
+        string barcode
+        string category
+        string unit
+        double costPrice
+        double sellPrice
+        int stock
+        int minStockAlert
+        string imageUrl
+        string supplier
+    }
+
+    TRANSAKSI {
+        string id PK "TRX-YYYYMMDD-XXXX"
+        string invoiceNumber "TR-YYYYMMDD-XXXX"
+        string timestamp "ISO-8601"
+        string cashierName
+        double subtotal
+        double plasticFee
+        double totalAmount
+        string paymentMethod "Tunai | QRIS | Transfer | E-Wallet"
+        double cashPaid
+        double changeAmount
+        double totalCost
+    }
+
+    CART_ITEM {
+        int quantity
+        double subtotal
+        double totalCost
+    }
+
+    TRANSAKSI ||--|{ CART_ITEM : "berisi items[]"
+    PRODUCTS ||--o{ CART_ITEM : "direferensikan"
+    USERS ||--o{ TRANSAKSI : "memproses"
 ```
+
+### 7.2 Penyimpanan Lokal (`SharedPreferences`)
+
+| Key Lokal | Isi Data | Tujuan |
+| :--- | :--- | :--- |
+| `user_role_<uid>` | `'owner'` atau `'kasir'` | Render instan halaman sesuai role pasca-login |
+| `products_data` | JSON array `Product` | Cache katalog agar tampil seketika saat offline/startup |
+| `transactions_data` | JSON array `PosTransaction` | Cache riwayat transaksi & laporan |
+| `store_profile` | JSON `StoreProfile` | Nama toko, slogan, alamat toko, telepon, footer struk |
+| `printer_settings` | JSON `PrinterSettings` | Ukuran kertas (`58mm`/`80mm`), auto-print, perangkat Bluetooth |
+| `favorite_product_ids` | `List<String>` ID produk | Daftar produk favorit lokal |
 
 ---
 
-## 6. ANALISIS KESENJANGAN (GAP ANALYSIS) & HAL YANG PERLU DIPERBAIKI
-
-Berikut adalah daftar temuan area yang saat ini masih memiliki kekurangan atau ruang peningkatan agar aplikasi siap digunakan dalam skala produksi penuh:
+## 8. Alur Transaksi End-to-End (Atomic Batch)
 
 ```mermaid
-pie title Distribusi Area Peningkatan Kualitas Aplikasi
-    "Konfigurasi Kunci Firebase Produksi" : 30
-    "Koneksi Hardware Bluetooth Fisik" : 25
-    "Manajemen Kasbon / Hutang Pelanggan" : 20
-    "Export Laporan ke Excel / PDF" : 15
-    "Role-Based Access Control (Owner vs Kasir)" : 10
-```
+sequenceDiagram
+    participant K as Owner / Kasir
+    participant S as ScanBarcodeScreen
+    participant P as PosProvider
+    participant C as CheckoutScreen
+    participant F as Cloud Firestore
+    participant R as ReceiptScreen
 
-| No | Modul / Komponen | Kondisi Saat Ini | Dampak / Risiko | Rekomendasi Solusi Perbaikan | Prioritas |
-| :---: | :--- | :--- | :--- | :--- | :---: |
-| **1** | **Kredensial Firebase (`google-services.json`)** | Masih menggunakan dummy ID `tokomadura-pos-demo` dan API Key placeholder. | Data di perangkat yang berbeda belum bisa tersinkronisasi secara online lewat cloud sebelum ditautkan ke Firebase project asli. | Buat project resmi di Firebase Console (`console.firebase.google.com`), aktifkan Firestore & Google Auth, lalu unduh `google-services.json` asli ke folder `android/app/`. | **Tinggi (P0)** |
-| **2** | **Koneksi Fisik Bluetooth Printer** | Preview nota thermal sudah 100% jadi di UI, namun transmisi data byte ESC/POS ke printer Bluetooth fisik masih berupa simulasi. | Printer kasir Bluetooth mini belum bisa langsung mencetak kertas secara fisik dari tombol cetak. | Tambahkan plugin `flutter_pos_printer_platform` atau `print_bluetooth_thermal` untuk pairing Bluetooth dan stream bytes ESC/POS langsung ke printer. | **Tinggi (P1)** |
-| **3** | **Sistem Kasbon / Catatan Hutang Warung** | Belum ada modul pencatatan hutang pelanggan (pembayaran tempo). | Di warung sembako tradisional/Madura, banyak tetangga/pelanggan langganan yang mencatat bon. Belum tercatat di pembukuan aplikasi. | Tambahkan tab *"Kasbon & Hutang"* dengan field: Nama Pelanggan, No. HP, Nominal Hutang, Tanggal Jatuh Tempo, dan Riwayat Pelunasan. | **Sedang (P2)** |
-| **4** | **Export Laporan (Excel & PDF)** | Laporan baru bisa dilihat di layar aplikasi, belum bisa diunduh ke file eksternal. | Pemilik toko kesulitan menyerahkan arsip rekap pembukuan bulanan kepada mitra atau akuntan. | Tambahkan library `excel` dan `pdf` / `printing` untuk tombol: *"Export Laporan Bulanan (.xlsx)"* dan *"Unduh Rekap PDF"*. | **Sedang (P2)** |
-| **5** | **Multi-Role & Pembatasan Akses (RBAC)** | Semua yang login dapat melihat seluruh menu termasuk Laba Bersih, Margin Keuntungan, dan HPP modal barang. | Karyawan kasir biasa bisa melihat modal toko dan total keuntungan bersih harian yang seharusnya menjadi rahasia pemilik (*owner*). | Pisahkan peran pengguna: <br>• **Owner**: Hak akses penuh (Lihat HPP, laba bersih, ubah harga, hapus data).<br>• **Kasir**: Hanya bisa membuka kasir penjualan, scan barcode, dan cetak struk tanpa bisa melihat modal HPP toko. | **Sedang (P2)** |
-| **6** | **Cadangan Cloud Otomatis (Auto-Backup)** | Data transaksi baru disimpan di `SharedPreferences` perangkat lokal. Jika HP kasir rusak/hilang, data bisa terhapus. | Potensi kehilangan riwayat transaksi masa lalu jika perangkat kasir mengalami kerusakan fisik. | Tambahkan fungsi *Background Periodic Sync* ke Cloud Firestore untuk mengunggah transaksi lokal secara otomatis setiap kali ada jaringan internet. | **Rendah (P3)** |
+    K->>S: Pindai Barcode / Cari Manual
+    S->>P: addToCart(product)
+    P-->>S: Update qty & badge keranjang
+    K->>C: Buka Detail Transaksi -> Pilih Metode -> Bayar Sekarang
+    C->>P: completeTransaction()
+    P->>F: WriteBatch: set transaksi/{id} + increment(-qty) products/{id}
+    F-->>P: Batch Commit Sukses
+    P->>P: Potong stok lokal, simpan cache, kosongkan keranjang
+    P-->>C: Return PosTransaction
+    C->>R: Navigasi ke ReceiptScreen (Struk Thermal)
+```
 
 ---
 
-## 7. REKOMENDASI ROADMAP PENGEMBANGAN SELANJUTNYA
+## 9. Konfigurasi Build, Platform & Deployment
 
-```mermaid
-timeline
-    title Roadmap Pengembangan TokoSaya POS
-    section Fase 1 (Segera) : Hubungkan Firebase Console Asli : Deploy Firestore Security Rules
-    section Fase 2 (Hardware) : Integrasi Plugin ESC/POS Thermal : Uji Coba Cetak Kertas 58mm & 80mm
-    section Fase 3 (Fitur Bisnis) : Modul Pencatatan Kasbon Tetangga : Export Rekap Transaksi ke Excel/PDF
-    section Fase 4 (Enterprise) : Pembagian Hak Akses Owner vs Kasir : Dukungan Multi-Cabang Toko
+### 9.1 Konfigurasi Android ([settings.gradle.kts](file:///c:/Users/axioo/Documents/tokosaya/android/settings.gradle.kts), [gradle-wrapper.properties](file:///c:/Users/axioo/Documents/tokosaya/android/gradle/wrapper/gradle-wrapper.properties))
+- **Android Gradle Plugin (AGP):** `9.1.1`
+- **Gradle Wrapper:** `9.5.0` (`gradle-9.5.0-all.zip`)
+- **Kotlin Android Plugin:** `2.4.0`
+- **Google Services Plugin:** `4.4.2` (`android/app/google-services.json`)
+- **NDK & SDK:** Android NDK `28.2.13676358`, Android SDK Platform `34`/`35`/`36`, CMake `3.22.1`, Java Target `17`
+
+### 9.2 Perintah Operasional Harian
+
+```powershell
+# 1. Unduh dependensi
+flutter pub get
+
+# 2. Analisis kode statis (verifikasi 0 error)
+dart analyze lib
+
+# 3. Jalankan di Web Chrome
+flutter run -d chrome
+
+# 4. Jalankan di perangkat Android (misal RMX3933)
+flutter run -d 0E64C19G2710BF1D
+
+# 5. Build paket produksi
+flutter build apk --release
+flutter build web
 ```
 
-### Langkah Konkret untuk Pengembang:
-1. **Langkah 1**: Registrasi project di Google Firebase Console, masukkan SHA-1 fingerprint mesin laptop/PC Anda, lalu gantikan file `android/app/google-services.json` dengan versi asli.
-2. **Langkah 2**: Tambahkan dependensi `print_bluetooth_thermal: ^1.1.0` pada `pubspec.yaml` untuk mengaktifkan konektivitas printer mini thermal via Bluetooth.
-3. **Langkah 3**: Buat model data `CustomerDebt` (Buku Kasbon) di folder `lib/models/debt.dart` untuk mengakomodasi transaksi belum lunas.
-4. **Langkah 4**: Pada `pos_provider.dart`, tambahkan selektor hak akses `isOwnerMode` untuk menyembunyikan nominal laba bersih jika yang login adalah kasir umum.
+> [!TIP]
+> Jika menjalankan di Flutter Web (`chrome`) lalu muncul error debug `WipError -32000 Cannot find context with specified id`, hentikan terminal (`Ctrl+C`), tutup tab debug lama, jalankan `flutter clean`, `flutter pub get`, lalu gunakan `R` di terminal untuk Hot Restart (hindari refresh `F5` langsung di browser).
 
 ---
-*Dokumen ini dibuat otomatis sebagai blueprint teknis resmi pengembangan aplikasi TokoSaya POS.*
+
+## 10. Roadmap Pengembangan Lanjutan
+
+1. **Firestore Security Rules Berbasis Role:** Terapkan aturan keamanan di Firebase Console agar penulisan ke koleksi `products` dan perubahan `users/{uid}.role` diverifikasi di sisi server hanya untuk pengguna dengan `users/{request.auth.uid}.role == 'owner'`.
+2. **Cetak Printer Thermal Bluetooth Nyata:** Hubungkan [pengaturan_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/pengaturan/pengaturan_screen.dart) dan [receipt_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/receipt/receipt_screen.dart) dengan paket ESC/POS Bluetooth untuk cetak langsung ke printer 58mm/80mm.
+3. **Ekspor Laporan Keuangan:** Tambahkan ekspor PDF/CSV/Excel dari halaman [laporan_screen.dart](file:///c:/Users/axioo/Documents/tokosaya/lib/screens/laporan/laporan_screen.dart) untuk pembukuan bulanan.
+4. **Manajemen Shift & Audit Kasir:** Catat `cashierUid` pada setiap transaksi di `transaksi` untuk melihat performa penjualan per kasir dan rekap tutup kasir per shift.
+5. **Login Nomor Handphone (OTP):** Aktifkan Firebase Phone Auth bila ke depan ingin mendukung login langsung menggunakan nomor HP selain Email & Google.

@@ -17,11 +17,13 @@ import '../../widgets/product_image.dart';
 class ScanBarcodeScreen extends StatefulWidget {
   final bool isActive;
   final VoidCallback onBack;
+  final bool isKasirMode;
 
   const ScanBarcodeScreen({
     super.key,
     required this.isActive,
     required this.onBack,
+    this.isKasirMode = false,
   });
 
   @override
@@ -485,14 +487,20 @@ class _ScanBarcodeScreenState extends State<ScanBarcodeScreen>
           child: Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                icon: Icon(
+                  widget.isKasirMode
+                      ? Icons.shopping_cart_outlined
+                      : Icons.arrow_back_rounded,
+                  color: Colors.white,
+                ),
+                tooltip: widget.isKasirMode ? 'Buka Keranjang' : 'Kembali',
                 onPressed: widget.onBack,
               ),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Scan Barcode',
+                  widget.isKasirMode ? 'Scan Barang (Kasir)' : 'Scan Barcode',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,

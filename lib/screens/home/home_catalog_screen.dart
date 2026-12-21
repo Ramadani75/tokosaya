@@ -13,11 +13,13 @@ class HomeCatalogScreen extends StatefulWidget {
 
 class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
   Map<String, String?> _userData = {};
+  late final Stream<String> _roleStream;
 
   @override
   void initState() {
     super.initState();
     _loadUserInfo();
+    _roleStream = AuthService().streamCurrentUserRole();
   }
 
   Future<void> _loadUserInfo() async {
@@ -37,7 +39,8 @@ class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
     }
   }
 
-  void _showUserAccountSheet() {
+  void _showUserAccountSheet(String userRole) {
+    final isOwner = userRole == 'owner';
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -49,7 +52,6 @@ class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Avatar
               CircleAvatar(
                 radius: 36,
                 backgroundColor: AppColors.primary,
@@ -71,9 +73,8 @@ class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
                     : null,
               ),
               const SizedBox(height: 14),
-              // Nama
               Text(
-                _userData['name'] ?? 'Kasir',
+                _userData['name'] ?? (isOwner ? 'Owner' : 'Kasir'),
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -81,7 +82,6 @@ class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
                 ),
               ),
               const SizedBox(height: 4),
-              // Email
               Text(
                 _userData['email'] ?? '',
                 style: const TextStyle(
@@ -90,26 +90,26 @@ class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              // Role chip
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
+                  color: isOwner
+                      ? AppColors.primary.withValues(alpha: 0.1)
+                      : const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
-                  'Kasir Aktif • Toko Madura',
+                child: Text(
+                  isOwner ? 'Owner • Pengelola Toko' : 'Kasir • Scan Barang',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.primary,
+                    color: isOwner ? AppColors.primary : const Color(0xFF2563EB),
                   ),
                 ),
               ),
               const SizedBox(height: 24),
               const Divider(height: 1),
               const SizedBox(height: 16),
-              // Sign Out Button
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -146,12 +146,31 @@ class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return MainNavigationScreen(
-      onProfileTap: _showUserAccountSheet,
-      userPhotoUrl: _userData['photo'],
-      userName: _userData['name'],
-      userEmail: _userData['email'],
+    final cachedRole = AuthService().cachedRoleForCurrentUser;
+    return StreamBuilder<String>(
+      stream: _roleStream,
+      initialData: cachedRole,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Scaffold(
+            backgroundColor: Color(0xFFC80C16),
+            body: Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            ),
+          );
+        }
+
+        final userRole = snapshot.data == 'owner' ? 'owner' : 'kasir';
+
+        return MainNavigationScreen(
+          key: ValueKey('nav_$userRole'),
+          userRole: userRole,
+          onProfileTap: () => _showUserAccountSheet(userRole),
+          userPhotoUrl: _userData['photo'],
+          userName: _userData['name'],
+          userEmail: _userData['email'],
+        );
+      },
     );
   }
 }
-

@@ -13,6 +13,7 @@ class MainNavigationScreen extends StatefulWidget {
   final String? userPhotoUrl;
   final String? userName;
   final String? userEmail;
+  final String userRole; // 'owner' | 'kasir'
 
   const MainNavigationScreen({
     super.key,
@@ -20,6 +21,7 @@ class MainNavigationScreen extends StatefulWidget {
     this.userPhotoUrl,
     this.userName,
     this.userEmail,
+    this.userRole = 'owner',
   });
 
   @override
@@ -30,10 +32,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
   int _previousIndex = 0;
 
+  bool get _isOwner => widget.userRole.toLowerCase().trim() == 'owner';
+
+  @override
+  void initState() {
+    super.initState();
+    // Kasir hanya bisa scan barang -> langsung masuk tab Scan (index 0 pada mode Kasir)
+    _currentIndex = 0;
+    _previousIndex = 0;
+  }
+
   void _onTabTapped(int index) {
     if (index == _currentIndex) return;
     setState(() {
-      if (_currentIndex != 2) {
+      final scanIdx = _isOwner ? 2 : 0;
+      if (_currentIndex != scanIdx) {
         _previousIndex = _currentIndex;
       }
       _currentIndex = index;
@@ -45,6 +58,36 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final pos = Provider.of<PosProvider>(context);
     final cartCount = pos.cartTotalQuantity;
 
+    // MODE KASIR: Hanya Scan Barang (+ Keranjang hasil scan & Akun)
+    if (!_isOwner) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: IndexedStack(
+          index: _currentIndex.clamp(0, 2),
+          children: [
+            ScanBarcodeScreen(
+              isActive: _currentIndex == 0,
+              isKasirMode: true,
+              onBack: () => _onTabTapped(1),
+            ),
+            KeranjangScreen(
+              isKasirMode: true,
+              onBackToHome: () => _onTabTapped(0),
+              onOpenScan: () => _onTabTapped(0),
+            ),
+            AkunScreen(
+              userName: widget.userName,
+              userEmail: widget.userEmail,
+              userPhotoUrl: widget.userPhotoUrl,
+              userRole: 'kasir',
+            ),
+          ],
+        ),
+        bottomNavigationBar: _buildKasirBottomNav(context, cartCount),
+      );
+    }
+
+    // MODE OWNER: Akses penuh 5 tab & kelola toko
     return Scaffold(
       backgroundColor: AppColors.background,
       body: IndexedStack(
@@ -63,9 +106,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ),
           ScanBarcodeScreen(
             isActive: _currentIndex == 2,
+            isKasirMode: false,
             onBack: () => _onTabTapped(_previousIndex == 2 ? 0 : _previousIndex),
           ),
           KeranjangScreen(
+            isKasirMode: false,
             onBackToHome: () => _onTabTapped(0),
             onOpenScan: () => _onTabTapped(2),
           ),
@@ -73,14 +118,57 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             userName: widget.userName,
             userEmail: widget.userEmail,
             userPhotoUrl: widget.userPhotoUrl,
+            userRole: 'owner',
           ),
         ],
       ),
-      bottomNavigationBar: _buildBottomNav(context, cartCount),
+      bottomNavigationBar: _buildOwnerBottomNav(context, cartCount),
     );
   }
 
-  Widget _buildBottomNav(BuildContext context, int cartCount) {
+  Widget _buildKasirBottomNav(BuildContext context, int cartCount) {
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+
+    return Container(
+      height: 64 + bottomInset,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, -3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          _buildNavItem(
+            index: 0,
+            icon: Icons.qr_code_scanner_outlined,
+            activeIcon: Icons.qr_code_scanner_rounded,
+            label: 'Scan Barang',
+          ),
+          _buildNavItem(
+            index: 1,
+            icon: Icons.shopping_cart_outlined,
+            activeIcon: Icons.shopping_cart_rounded,
+            label: 'Keranjang',
+            badgeCount: cartCount,
+          ),
+          _buildNavItem(
+            index: 2,
+            icon: Icons.person_outline_rounded,
+            activeIcon: Icons.person_rounded,
+            label: 'Akun',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOwnerBottomNav(BuildContext context, int cartCount) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Container(
@@ -114,7 +202,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 activeIcon: Icons.grid_view_rounded,
                 label: 'Kategori',
               ),
-              // Center slot spacer for protruding Scan button
               Expanded(
                 child: GestureDetector(
                   onTap: () => _onTabTapped(2),
@@ -155,8 +242,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               ),
             ],
           ),
-
-          // Protruding Red Circular Scan Button (matching Reference 1 & 2)
           Positioned(
             top: -18,
             child: GestureDetector(

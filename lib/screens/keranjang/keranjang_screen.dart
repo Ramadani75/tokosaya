@@ -10,11 +10,13 @@ import '../checkout/checkout_screen.dart';
 class KeranjangScreen extends StatelessWidget {
   final VoidCallback onBackToHome;
   final VoidCallback onOpenScan;
+  final bool isKasirMode;
 
   const KeranjangScreen({
     super.key,
     required this.onBackToHome,
     required this.onOpenScan,
+    this.isKasirMode = false,
   });
 
   void _confirmClearCart(BuildContext context, PosProvider pos) {
@@ -133,7 +135,7 @@ class KeranjangScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'Yuk pilih barang di Beranda atau pindai barcode langsung!',
+                          'Yuk pindai barcode barang untuk mulai transaksi!',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                         ),
@@ -143,17 +145,18 @@ class KeranjangScreen extends StatelessWidget {
                           runSpacing: 8,
                           alignment: WrapAlignment.center,
                           children: [
-                            OutlinedButton.icon(
-                              onPressed: onBackToHome,
-                              icon: const Icon(Icons.storefront_rounded, size: 17),
-                              label: const Text('Belanja Sekarang'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.maduraRed,
-                                side: const BorderSide(color: AppColors.maduraRed),
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            if (!isKasirMode)
+                              OutlinedButton.icon(
+                                onPressed: onBackToHome,
+                                icon: const Icon(Icons.storefront_rounded, size: 17),
+                                label: const Text('Belanja Sekarang'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.maduraRed,
+                                  side: const BorderSide(color: AppColors.maduraRed),
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
                               ),
-                            ),
                             ElevatedButton.icon(
                               onPressed: onOpenScan,
                               icon: const Icon(Icons.qr_code_scanner_rounded, size: 17),

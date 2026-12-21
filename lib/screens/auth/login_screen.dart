@@ -120,44 +120,6 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _showLoadingDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: Dialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(color: AppColors.maduraRed),
-                SizedBox(width: 16),
-                Text(
-                  'Memproses...',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _hideLoadingDialog() {
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
-    }
-  }
-
   void _showNotRegisteredDialog({required String email, String? name}) {
     showDialog(
       context: context,
@@ -258,38 +220,34 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleGoogleSignIn() async {
+    if (_isLoading) return;
     setState(() => _isLoading = true);
-    _showLoadingDialog();
 
     try {
       await AuthService().signInWithGoogle();
 
-      _hideLoadingDialog();
+      if (!mounted) return;
       setState(() => _isLoading = false);
-
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeCatalogScreen()),
-        );
-      }
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeCatalogScreen()),
+        (route) => false,
+      );
     } catch (e) {
-      _hideLoadingDialog();
+      if (!mounted) return;
       setState(() => _isLoading = false);
-      if (mounted) {
-        _showErrorSnackBar(e.toString());
-      }
+      _showErrorSnackBar(e.toString());
     }
   }
 
   Future<void> _handleEmailLogin() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
     setState(() => _isLoading = true);
-    _showLoadingDialog();
 
     try {
       await AuthService().signInWithEmail(
@@ -297,25 +255,21 @@ class _LoginScreenState extends State<LoginScreen> {
         password: password,
       );
 
-      _hideLoadingDialog();
+      if (!mounted) return;
       setState(() => _isLoading = false);
-
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeCatalogScreen()),
-        );
-      }
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeCatalogScreen()),
+        (route) => false,
+      );
     } catch (e) {
-      _hideLoadingDialog();
+      if (!mounted) return;
       setState(() => _isLoading = false);
-      if (mounted) {
-        final errorMsg = e.toString();
-        if (errorMsg.contains('belum terdaftar')) {
-          _showNotRegisteredDialog(email: email);
-        } else {
-          _showErrorSnackBar(errorMsg);
-        }
+      final errorMsg = e.toString();
+      if (errorMsg.contains('belum terdaftar')) {
+        _showNotRegisteredDialog(email: email);
+      } else {
+        _showErrorSnackBar(errorMsg);
       }
     }
   }

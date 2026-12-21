@@ -10,18 +10,32 @@ import '../auth/login_screen.dart';
 import '../laporan/laporan_screen.dart';
 import '../pengaturan/pengaturan_screen.dart';
 import '../stok/stok_screen.dart';
+import 'role_management_screen.dart';
 
 class AkunScreen extends StatelessWidget {
   final String? userName;
   final String? userEmail;
   final String? userPhotoUrl;
+  final String userRole; // 'owner' | 'kasir'
 
   const AkunScreen({
     super.key,
     this.userName,
     this.userEmail,
     this.userPhotoUrl,
+    this.userRole = 'owner',
   });
+
+  bool get _isOwner => userRole.toLowerCase().trim() == 'owner';
+
+  void _openRoleManagement(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const RoleManagementScreen(),
+      ),
+    );
+  }
 
   void _openSettings(BuildContext context) {
     Navigator.push(
@@ -85,36 +99,6 @@ class AkunScreen extends StatelessWidget {
     );
   }
 
-  void _showPaymentMethodDialog(BuildContext context, PosProvider pos) {
-    final methods = ['Tunai', 'QRIS', 'Transfer'];
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Metode Pembayaran Default', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: methods.map((m) {
-            final selected = pos.selectedPaymentMethod == m;
-            return RadioListTile<String>(
-              title: Text(m, style: const TextStyle(fontWeight: FontWeight.w600)),
-              value: m,
-              groupValue: pos.selectedPaymentMethod,
-              activeColor: AppColors.maduraRed,
-              selected: selected,
-              onChanged: (val) {
-                if (val != null) {
-                  pos.setPaymentMethod(val);
-                  Navigator.pop(ctx);
-                }
-              },
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
-
   void _showInfoDialog(BuildContext context, String title, String content) {
     showDialog(
       context: context,
@@ -162,6 +146,7 @@ class AkunScreen extends StatelessWidget {
         children: [
           // 1. CURVED RED TOP HEADER (matching Reference 1 Bottom-Right)
           Container(
+            clipBehavior: Clip.antiAlias,
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 colors: [Color(0xFFB30016), Color(0xFFD6001C)],
@@ -190,16 +175,19 @@ class AkunScreen extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      // Settings gear top-right
-                      Align(
-                        alignment: Alignment.topRight,
-                        child: IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => _openSettings(context),
-                          icon: const Icon(Icons.settings_outlined, color: Colors.white, size: 24),
-                          tooltip: 'Pengaturan Warung',
-                        ),
-                      ),
+                      // Settings gear top-right (khusus Owner)
+                      if (_isOwner)
+                        Align(
+                          alignment: Alignment.topRight,
+                          child: IconButton(
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => _openSettings(context),
+                            icon: const Icon(Icons.settings_outlined, color: Colors.white, size: 24),
+                            tooltip: 'Pengaturan Warung',
+                          ),
+                        )
+                      else
+                        const SizedBox(height: 12),
                       Row(
                         children: [
                           // Avatar Circle
@@ -261,6 +249,50 @@ class AkunScreen extends StatelessWidget {
                                     fontSize: 11.5,
                                   ),
                                 ),
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _isOwner
+                                        ? const Color(0xFFFFD600)
+                                        : Colors.white.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _isOwner
+                                            ? Icons.verified_user_rounded
+                                            : Icons.qr_code_scanner_rounded,
+                                        size: 12,
+                                        color: _isOwner
+                                            ? const Color(0xFF7C2D12)
+                                            : Colors.white,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          _isOwner
+                                              ? 'Role: Owner (Kelola Toko)'
+                                              : 'Role: Kasir (Scan Barang)',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: _isOwner
+                                                ? const Color(0xFF7C2D12)
+                                                : Colors.white,
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                                 const SizedBox(height: 10),
                                 GestureDetector(
                                   onTap: () => _handleSignOut(context),
@@ -273,12 +305,16 @@ class AkunScreen extends StatelessWidget {
                                     child: const Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Text(
-                                          'Ganti Akun / Keluar',
-                                          style: TextStyle(
-                                            color: AppColors.maduraRedDark,
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.bold,
+                                        Flexible(
+                                          child: Text(
+                                            'Ganti Akun / Keluar',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: AppColors.maduraRedDark,
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
                                         ),
                                         SizedBox(width: 4),
@@ -320,34 +356,69 @@ class AkunScreen extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  _buildMenuItem(
-                    icon: Icons.location_on_outlined,
-                    title: 'Alamat Toko',
-                    subtitle: pos.storeProfile.address,
-                    onTap: () => _showAddressDialog(context, pos),
-                  ),
-                  const Divider(height: 1, indent: 52),
-                  _buildMenuItem(
-                    icon: Icons.credit_card_rounded,
-                    title: 'Metode Pembayaran',
-                    subtitle: 'Default: ${pos.selectedPaymentMethod}',
-                    onTap: () => _showPaymentMethodDialog(context, pos),
-                  ),
-                  const Divider(height: 1, indent: 52),
-                  _buildMenuItem(
-                    icon: Icons.inventory_2_outlined,
-                    title: 'Kelola Stok & Tambah Produk',
-                    subtitle: '${pos.products.length} produk terdaftar di warung',
-                    onTap: () => _openStok(context),
-                  ),
-                  const Divider(height: 1, indent: 52),
-                  _buildMenuItem(
-                    icon: Icons.bar_chart_rounded,
-                    title: 'Laporan Omset & Keuangan',
-                    subtitle: 'Hari ini: ${CurrencyFormatter.format(pos.todayOmset)}',
-                    onTap: () => _openLaporan(context),
-                  ),
-                  const Divider(height: 1, indent: 52),
+                  if (_isOwner) ...[
+                    _buildMenuItem(
+                      icon: Icons.manage_accounts_rounded,
+                      title: 'Kelola Owner & Kasir',
+                      subtitle: 'Atur hak akses akun Owner & Kasir',
+                      onTap: () => _openRoleManagement(context),
+                    ),
+                    const Divider(height: 1, indent: 52),
+                    _buildMenuItem(
+                      icon: Icons.location_on_outlined,
+                      title: 'Alamat Toko',
+                      subtitle: pos.storeProfile.address,
+                      onTap: () => _showAddressDialog(context, pos),
+                    ),
+                    const Divider(height: 1, indent: 52),
+                    _buildMenuItem(
+                      icon: Icons.inventory_2_outlined,
+                      title: 'Kelola Stok & Tambah Produk',
+                      subtitle: '${pos.products.length} produk terdaftar di warung',
+                      onTap: () => _openStok(context),
+                    ),
+                    const Divider(height: 1, indent: 52),
+                    _buildMenuItem(
+                      icon: Icons.bar_chart_rounded,
+                      title: 'Laporan Omset & Keuangan',
+                      subtitle: 'Hari ini: ${CurrencyFormatter.format(pos.todayOmset)}',
+                      onTap: () => _openLaporan(context),
+                    ),
+                    const Divider(height: 1, indent: 52),
+                  ] else ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEFF6FF),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFBFDBFE)),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.qr_code_scanner_rounded,
+                              color: Color(0xFF2563EB),
+                              size: 22,
+                            ),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Mode Kasir: Anda hanya memiliki akses untuk scan barang dan memproses transaksi kasir.',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: Color(0xFF1E3A8A),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                  ],
                   _buildMenuItem(
                     icon: Icons.help_outline_rounded,
                     title: 'Bantuan & Pusat Layanan',
